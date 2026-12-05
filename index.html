@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#07050b" />
+<meta name="description" content="PIROCLASTO — Cripta de Fuego. Shooter twin-stick para móvil y PC. Juega online o descarga el archivo y juega sin internet. Creado por PARABELLUM TECHNOLOGY &amp; INDUSTRIES." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="PIROCLASTO — Cripta de Fuego" />
+<meta property="og:description" content="Shooter twin-stick de supervivencia. Cuatro armas, jefes cada cinco niveles y una cripta llena de fuego. Juega desde cualquier red." />
+<title>PIROCLASTO — Cripta de Fuego · PARABELLUM TECHNOLOGY &amp; INDUSTRIES</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307050b'/%3E%3Cpath d='M32 8c6 12-4 15-4 23 0 5 3 8 7 8 5 0 8-4 8-9 0-5-3-8-3-8 8 6 12 13 12 20 0 12-9 20-20 20S12 54 12 42c0-8 5-16 12-22-1 6 1 9 3 10-1-8 2-16 5-22z' fill='%23ff6a2a'/%3E%3Cpath d='M32 30c3 6-2 8-2 12 0 3 2 5 4 5 3 0 5-2 5-6 0-3-2-5-2-5 4 4 6 8 6 12 0 6-5 10-11 10s-11-4-11-10c0-5 3-9 7-13 0 3 1 5 2 5-1-4 1-8 2-10z' fill='%23ffd166'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --fire1:#ffd166; --fire2:#ff8a3d; --fire3:#ff4d1a; --blood:#a3131a;
+    --ink:#07050b; --panel:rgba(20,13,22,.76); --line:rgba(255,170,110,.20);
+    --text:#f6e8dc; --muted:#c9b3a8; --cyan:#8df6ff;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    min-height:100svh; color:var(--text); overflow-x:hidden;
+    font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+    background:
+      radial-gradient(1000px 620px at 50% -12%, rgba(255,106,42,.26), transparent 68%),
+      radial-gradient(820px 540px at 96% 108%, rgba(120,20,70,.28), transparent 72%),
+      radial-gradient(720px 460px at -6% 102%, rgba(255,60,20,.15), transparent 70%),
+      var(--ink);
+    background-attachment:fixed;
+    line-height:1.55;
+    -webkit-tap-highlight-color:transparent;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:
+      radial-gradient(2px 2px at 12% 22%, rgba(255,180,100,.55), transparent 60%),
+      radial-gradient(2px 2px at 82% 14%, rgba(255,120,60,.45), transparent 60%),
+      radial-gradient(1.5px 1.5px at 68% 72%, rgba(255,210,140,.40), transparent 60%),
+      radial-gradient(2px 2px at 28% 84%, rgba(255,140,80,.35), transparent 60%),
+      radial-gradient(1.5px 1.5px at 46% 38%, rgba(255,220,160,.32), transparent 60%);
+    opacity:.8;
+  }
+  .wrap{position:relative; z-index:1; max-width:1060px; margin:0 auto; padding:clamp(18px,4vw,42px) clamp(16px,4vw,30px) 34px;}
+  header{display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;}
+  .brand{
+    font-size:10.5px; font-weight:800; letter-spacing:.34em; text-transform:uppercase;
+    color:#ffb98a; opacity:.92;
+  }
+  .badge-live{
+    display:inline-flex; align-items:center; gap:8px; padding:7px 13px;
+    border:1px solid rgba(125,249,255,.32); border-radius:999px;
+    color:#bffbff; font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase;
+    background:rgba(30,200,220,.06); white-space:nowrap;
+  }
+  .dot{width:7px; height:7px; border-radius:50%; background:#7df9ff; box-shadow:0 0 12px #7df9ff;}
+
+  .hero{text-align:center; padding:clamp(34px,7vw,78px) 0 18px;}
+  .eyebrow{font-size:11px; font-weight:800; letter-spacing:.44em; text-transform:uppercase; color:var(--fire2); opacity:.95;}
+  h1{
+    margin:10px 0 2px;
+    font-size:clamp(54px,14vw,124px); line-height:.86; font-weight:900;
+    letter-spacing:.025em; text-transform:uppercase;
+    background:linear-gradient(180deg,#fff6df 0%,#ffc266 34%,#ff5a1f 74%,#a3131a 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 30px rgba(255,90,30,.42));
+  }
+  .sub{
+    font-size:clamp(12px,2.4vw,16px); font-weight:800; letter-spacing:.32em;
+    text-transform:uppercase; color:#ffb98a; opacity:.94;
+  }
+  .lead{max-width:660px; margin:18px auto 0; color:var(--muted); font-size:clamp(14px,1.9vw,16.5px);}
+
+  .actions{display:flex; flex-wrap:wrap; gap:12px; justify-content:center; align-items:stretch; margin:28px 0 12px;}
+  .btn{
+    appearance:none; cursor:pointer; text-decoration:none; user-select:none;
+    display:inline-flex; align-items:center; justify-content:center; gap:10px;
+    border-radius:15px; padding:17px 28px; font:800 clamp(14px,1.8vw,16px)/1 "Segoe UI",system-ui,sans-serif;
+    letter-spacing:.06em; text-transform:uppercase; border:1px solid transparent;
+    transition:transform .12s ease, filter .12s ease, background .12s ease;
+  }
+  .btn:active{transform:scale(.975);}
+  .btn.primary{
+    color:#1c0904;
+    background:linear-gradient(180deg,#ffb45e 0%,#ff7a2e 55%,#d63a10 100%);
+    border-color:rgba(255,220,170,.55);
+    box-shadow:0 14px 38px rgba(255,80,20,.34), inset 0 1px 0 rgba(255,255,255,.38);
+  }
+  .btn.primary:hover{filter:brightness(1.06);}
+  .btn.ghost{
+    color:var(--text); background:rgba(255,255,255,.045); border-color:var(--line);
+    box-shadow:inset 0 0 24px rgba(255,140,60,.06);
+  }
+  .btn.ghost:hover{background:rgba(255,140,60,.11);}
+  .btn small{display:block; font-size:10px; font-weight:700; letter-spacing:.12em; opacity:.72; margin-top:3px; text-transform:none;}
+
+  .meta{text-align:center; color:#9d8a81; font-size:12px; letter-spacing:.05em;}
+  .chips{display:flex; flex-wrap:wrap; gap:7px; justify-content:center; margin:16px 0 34px;}
+  .chip{
+    display:inline-block; padding:6px 11px; border-radius:999px;
+    border:1px solid var(--line); color:#e7d2c7; font-size:11px; letter-spacing:.05em;
+    background:rgba(255,140,60,.06);
+  }
+
+  .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:14px;}
+  .card{
+    background:linear-gradient(180deg, rgba(30,20,26,.86), rgba(14,10,16,.88));
+    border:1px solid var(--line); border-radius:17px; padding:20px 20px 18px;
+    box-shadow:0 18px 50px rgba(0,0,0,.30), inset 0 0 44px rgba(255,120,40,.03);
+  }
+  .card.wide{grid-column:1 / -1;}
+  .card h2{
+    margin:0 0 11px; font-size:12px; letter-spacing:.22em; text-transform:uppercase;
+    color:var(--fire1);
+  }
+  .card p{margin:0 0 8px; color:var(--muted); font-size:14px;}
+  .card b{color:var(--text);}
+  .keys{display:grid; grid-template-columns:auto 1fr; gap:7px 14px; margin:0; padding:0; color:var(--muted); font-size:13.5px;}
+  .keys dt{color:var(--cyan); font-weight:700; white-space:nowrap;}
+  .keys dd{margin:0;}
+  .steps{margin:0; padding-left:20px; color:var(--muted); font-size:14px;}
+  .steps li{margin:6px 0;}
+  .steps li::marker{color:var(--fire2);}
+  .tip{
+    border-left:3px solid var(--fire2); padding:10px 14px; margin:0;
+    background:rgba(255,120,50,.06); border-radius:0 10px 10px 0; color:#e7d2c7; font-size:13.5px;
+  }
+  .copy{
+    appearance:none; cursor:pointer; border-radius:10px; padding:10px 16px;
+    border:1px solid rgba(255,180,110,.4); color:#1c0904; font-weight:800;
+    background:linear-gradient(180deg,#ffcf8a,#ff9a4d); letter-spacing:.04em;
+  }
+  .copy:active{transform:scale(.97);}
+  .copy.ok{filter:brightness(1.1);}
+  .share-row{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:8px;}
+  .share-row code{
+    flex:1 1 240px; min-width:0; overflow-wrap:anywhere;
+    background:rgba(0,0,0,.45); border:1px solid rgba(125,249,255,.22);
+    color:#9ef3ff; border-radius:10px; padding:10px 13px;
+    font:700 12px/1.4 "Cascadia Code",Consolas,monospace;
+  }
+  footer{
+    margin-top:30px; padding-top:20px; border-top:1px solid rgba(255,255,255,.08);
+    text-align:center; color:#9d8a81; font-size:12px; letter-spacing:.07em;
+  }
+  footer b{color:var(--fire2);}
+  @media (max-width:820px){
+    .grid{grid-template-columns:1fr;}
+    .card.wide{grid-column:auto;}
+  }
+  @media (max-width:560px){
+    .actions{flex-direction:column;}
+    .btn{width:100%;}
+    header{justify-content:center;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">PARABELLUM TECHNOLOGY &amp; INDUSTRIES</div>
+    <span class="badge-live"><span class="dot"></span> Disponible online</span>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow">PARABELLUM TECHNOLOGY &amp; INDUSTRIES presenta</div>
+    <h1>Piroclasto</h1>
+    <div class="sub">Cripta de Fuego</div>
+    <p class="lead">
+      Shooter twin-stick de supervivencia. Los demonios te atacan con bolas de fuego,
+      tú respondes con cuatro armas y, en cada cámara del infierno, tienes que
+      encontrar las llaves doradas y abrir la puerta de salida.
+    </p>
+
+    <div class="actions">
+      <a class="btn primary" href="PIROCLASTO-MOVIL.html">
+        <span aria-hidden="true">▶</span>
+        <span>Jugar ahora<small>sin instalar · en cualquier red</small></span>
+      </a>
+      <a class="btn ghost" href="PIROCLASTO-MOVIL.html" download="PIROCLASTO-MOVIL.html">
+        <span aria-hidden="true">⬇</span> Descargar
+      </a>
+    </div>
+    <div class="chips">
+      <span class="chip">Android</span>
+      <span class="chip">iPhone / iPad</span>
+      <span class="chip">PC</span>
+      <span class="chip">Táctil y teclado</span>
+      <span class="chip">Online y offline</span>
+      <span class="chip">Un solo archivo</span>
+    </div>
+  </section>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Controles en el móvil</h2>
+      <dl class="keys">
+        <dt>Izquierdo</dt><dd>Moverte.</dd>
+        <dt>Derecho</dt><dd>Apuntar y disparar automáticamente.</dd>
+        <dt>ESQUIVA</dt><dd>Dash en la dirección de movimiento.</dd>
+        <dt>1 2 3 4</dt><dd>Cambiar de arma.</dd>
+        <dt>II · ♪</dt><dd>Pausa y sonido.</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h2>Controles en el PC</h2>
+      <dl class="keys">
+        <dt>WASD</dt><dd>Moverse (o flechas).</dd>
+        <dt>Ratón</dt><dd>Apuntar.</dd>
+        <dt>Clic</dt><dd>Disparar (mantener).</dd>
+        <dt>1 2 3 4</dt><dd>Cambiar de arma.</dd>
+        <dt>SHIFT</dt><dd>Esquivar.</dd>
+        <dt>P · M</dt><dd>Pausa y sonido.</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h2>Objetivo</h2>
+      <p>
+        Recoge todas las <b>llaves doradas</b> de cada nivel y llega a la puerta de salida.
+        El minimapa marca llaves, puerta, enemigos y tu posición.
+      </p>
+      <p>
+        Cada <b>5 niveles</b> aparece un archidemonio. La dificultad sube nivel a nivel:
+        más enemigos, más vida y disparos más rápidos.
+      </p>
+    </div>
+
+    <div class="card wide">
+      <h2>Arsenal</h2>
+      <p>
+        <b>Pistola:</b> munición infinita y precisión alta. ·
+        <b>Metralleta:</b> cadencia muy rápida. ·
+        <b>Escopeta:</b> ocho perdigones por disparo, letal de cerca. ·
+        <b>Rifle de plasma:</b> disparo potente que atraviesa hasta tres demonios.
+        Las armas y la munición aparecen por el escenario y algunos enemigos las sueltan.
+      </p>
+    </div>
+
+    <div class="card wide">
+      <h2>Cómo jugar</h2>
+      <ol class="steps">
+        <li>Pulsa <b>Jugar ahora</b> y espera a que cargue la cripta.</li>
+        <li>Mueve el joystick izquierdo para andar y el derecho para apuntar y disparar.</li>
+        <li>Recoge todas las llaves, abre la puerta y baja a la siguiente cámara.</li>
+        <li>Si quieres jugar sin internet, pulsa <b>Descargar</b> y abre el archivo en el móvil.</li>
+      </ol>
+      <p class="tip">
+        En Chrome (Android) o Safari (iPhone) puedes usar <b>Añadir a pantalla de inicio</b>
+        para jugar a pantalla completa, sin barras del navegador.
+      </p>
+    </div>
+
+    <div class="card wide">
+      <h2>Compartir</h2>
+      <p>Este enlace funciona en cualquier WiFi o con datos móviles, sin depender de ningún PC.</p>
+      <div class="share-row">
+        <code id="share-url">Cargando enlace…</code>
+        <button class="copy" id="copy" type="button">Copiar enlace</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Creado por <b>PARABELLUM TECHNOLOGY &amp; INDUSTRIES</b><br />
+    PIROCLASTO — Cripta de Fuego · Un solo archivo, sin dependencias.
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var url = location.origin + location.pathname.replace(/[^/]*$/, '');
+  document.getElementById('share-url').textContent = url;
+
+  var copy = document.getElementById('copy');
+  copy.addEventListener('click', function () {
+    var done = function () {
+      copy.textContent = '¡Copiado!';
+      copy.classList.add('ok');
+      setTimeout(function () {
+        copy.textContent = 'Copiar enlace';
+        copy.classList.remove('ok');
+      }, 1800);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, fallback);
+    } else {
+      fallback();
+    }
+    function fallback() {
+      try {
+        var t = document.createElement('textarea');
+        t.value = url;
+        t.style.position = 'fixed';
+        t.style.opacity = '0';
+        document.body.appendChild(t);
+        t.select();
+        document.execCommand('copy');
+        t.remove();
+        done();
+      } catch (e) {
+        prompt('Copia este enlace:', url);
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

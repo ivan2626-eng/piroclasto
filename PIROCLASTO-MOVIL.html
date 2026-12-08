@@ -455,6 +455,55 @@ function segRect(x1, y1, x2, y2, rc) {
   return true;
 }
 
+/* --- utilidades de color y ruido para las texturas --- */
+function strHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hexToRgb(hex) {
+  let h = String(hex).replace('#', '');
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  const n = parseInt(h, 16) || 0;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function rgbStr(c) {
+  return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+}
+function tintHex(hex, k) {
+  const c = hexToRgb(hex);
+  const target = k < 0 ? 0 : 255;
+  const p = Math.abs(k);
+  return rgbStr(c.map((v) => Math.round(v + (target - v) * p)));
+}
+function alphaHex(hex, a) {
+  const c = hexToRgb(hex);
+  return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+}
+function texRoundRect(g, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + rr, y);
+  g.arcTo(x + w, y, x + w, y + h, rr);
+  g.arcTo(x + w, y + h, x, y + h, rr);
+  g.arcTo(x, y + h, x, y, rr);
+  g.arcTo(x, y, x + w, y, rr);
+  g.closePath();
+}
+
 /* ============================================================
    1 · Lienzo y pantalla
    ============================================================ */
@@ -495,9 +544,30 @@ document.addEventListener('webkitfullscreenchange', () => { setTimeout(resize, 1
    2 · Estado global
    ============================================================ */
 const THEMES = [
-  { floor: '#0d0910', grid: 'rgba(255,120,60,0.045)', wall: '#241a26', wallDark: '#150f18', wallEdge: '#3b2a3e', top: '#4a3350', glow: '#ff6a2a' },
-  { floor: '#0b0810', grid: 'rgba(255,60,110,0.045)', wall: '#281724', wallDark: '#170d16', wallEdge: '#47243c', top: '#5a2c4a', glow: '#ff4d6d' },
-  { floor: '#090a11', grid: 'rgba(140,110,255,0.045)', wall: '#1d1a2a', wallDark: '#111020', wallEdge: '#2f2b4a', top: '#3d3760', glow: '#9d7bff' },
+  {
+    floor: '#0d0910', grid: 'rgba(255,120,60,0.045)',
+    mortar: '#080507',
+    stone1: '#2b1e22', stone2: '#38262b', stone3: '#1e1519', stone4: '#432e34',
+    wall: '#2b202c', wallDark: '#150f18', wallEdge: '#4a3550', top: '#5a3f58',
+    wallLight: '#3e2c3f', wallBrick: '#332533', wallMortar: '#120c14',
+    glow: '#ff6a2a',
+  },
+  {
+    floor: '#0b0710', grid: 'rgba(255,60,110,0.045)',
+    mortar: '#070408',
+    stone1: '#2c1825', stone2: '#392131', stone3: '#1f1019', stone4: '#46283c',
+    wall: '#301c2e', wallDark: '#170d16', wallEdge: '#533055', top: '#62375c',
+    wallLight: '#432743', wallBrick: '#382036', wallMortar: '#140a14',
+    glow: '#ff4d6d',
+  },
+  {
+    floor: '#090a11', grid: 'rgba(140,110,255,0.045)',
+    mortar: '#06060b',
+    stone1: '#201d30', stone2: '#2d2a43', stone3: '#171524', stone4: '#3a3559',
+    wall: '#262239', wallDark: '#111020', wallEdge: '#453f68', top: '#544b7d',
+    wallLight: '#393356', wallBrick: '#2e2a47', wallMortar: '#0f0d1a',
+    glow: '#9d7bff',
+  },
 ];
 
 const WEAPONS = [
@@ -533,7 +603,7 @@ const game = {
 
 try { game.best = Number(localStorage.getItem('piroclasto-best') || 0) || 0; } catch (e) { game.best = 0; }
 
-let world = { w: 0, h: 0, walls: [], deco: [], theme: THEMES[0] };
+let world = { w: 0, h: 0, walls: [], deco: [], stains: [], theme: THEMES[0] };
 let door = { x: 0, y: 0, w: 0, h: 0, open: false };
 let cam = { x: 0, y: 0 };
 let player = null;
@@ -1218,6 +1288,7 @@ function generateLevel(n) {
   world.w = Math.round(clamp(1560 + L * 60, 1560, 2500));
   world.h = Math.round(clamp(1080 + L * 35, 1080, 1500));
   world.theme = THEMES[(L - 1) % THEMES.length];
+  getThemeTextures(world.theme);
   world.walls = [];
   world.deco = [];
   enemies = [];
@@ -1275,6 +1346,40 @@ function generateLevel(n) {
     if (roll < 0.18) world.deco.push({ type: 'ember', x, y, s: rand(1, 3.2), ph: rand(0, TAU) });
     else if (roll < 0.3) world.deco.push({ type: 'crack', x, y, a: rand(0, TAU), len: rand(18, 70), s: rand(1, 2.4) });
     else world.deco.push({ type: 'rock', x, y, s: rand(2, 7), ph: rand(0, TAU) });
+  }
+
+  /* manchas grandes del suelo */
+  world.stains = [];
+  for (let i = 0; i < 18; i++) {
+    world.stains.push({
+      x: rand(60, world.w - 60),
+      y: rand(60, world.h - 60),
+      r: rand(90, 360),
+      a: rand(0.05, 0.15),
+      glow: Math.random() < 0.28,
+    });
+  }
+
+  /* grietas y vetas de lava en los muros */
+  for (const w of world.walls) {
+    const wr = makeRng(strHash(w.x + ':' + w.y + ':' + w.w + ':' + w.h + ':' + n));
+    const count = clamp(Math.floor((w.w * w.h) / 28000), 1, 9);
+    w.cracks = [];
+    for (let i = 0; i < count; i++) {
+      let cx = 6 + wr() * Math.max(1, w.w - 12);
+      let cy = 6 + wr() * Math.max(1, w.h - 12);
+      let ang = wr() * TAU;
+      const pts = [[cx, cy]];
+      const steps = 2 + Math.floor(wr() * 3);
+      for (let s = 0; s < steps; s++) {
+        ang += (wr() - 0.5) * 1.25;
+        const len = 6 + wr() * 16;
+        cx = clamp(cx + Math.cos(ang) * len, 3, w.w - 3);
+        cy = clamp(cy + Math.sin(ang) * len, 3, w.h - 3);
+        pts.push([cx, cy]);
+      }
+      w.cracks.push({ pts, hot: wr() < 0.3, w: 0.8 + wr() * 1.1 });
+    }
   }
 
   /* llaves */
@@ -2070,45 +2175,317 @@ function drawMenuBackdrop() {
   ctx.restore();
 }
 
+/* --- texturas de piedra procedurales (se generan una vez por tema) --- */
+const themeTextures = new WeakMap();
+
+function makeTextureCanvas(size) {
+  const cv = document.createElement('canvas');
+  cv.width = size;
+  cv.height = size;
+  return cv;
+}
+
+function buildFloorTexture(th) {
+  const S = 640;
+  const N = 8;
+  const cell = S / N;
+  const cv = makeTextureCanvas(S);
+  const g = cv.getContext('2d');
+  const seed = strHash('floor|' + th.floor + '|' + th.stone1 + '|' + th.stone4);
+  const rng = makeRng(seed);
+
+  g.fillStyle = th.mortar;
+  g.fillRect(0, 0, S, S);
+
+  /* grano de la junta */
+  for (let i = 0; i < 2600; i++) {
+    const x = rng() * S;
+    const y = rng() * S;
+    const s = 0.3 + rng() * 1.5;
+    g.fillStyle = rng() < 0.5 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.08)';
+    g.fillRect(x, y, s, s);
+  }
+
+  const stones = [th.stone1, th.stone2, th.stone3, th.stone4];
+  for (let gy = 0; gy < N; gy++) {
+    for (let gx = 0; gx < N; gx++) {
+      const r = makeRng(seed ^ Math.imul(gx + 1, 73856093) ^ Math.imul(gy + 1, 19349663));
+      const pad = 2.4 + r() * 2.4;
+      const x = gx * cell + pad + (r() - 0.5) * 1.8;
+      const y = gy * cell + pad + (r() - 0.5) * 1.8;
+      const w = cell - pad * 2 + (r() - 0.5) * 2;
+      const h = cell - pad * 2 + (r() - 0.5) * 2;
+      const rad = 4 + r() * 5;
+      const base = stones[Math.floor(r() * stones.length)];
+
+      const grad = g.createLinearGradient(x, y, x + w * 0.85, y + h);
+      grad.addColorStop(0, tintHex(base, 0.09 + r() * 0.07));
+      grad.addColorStop(0.5, base);
+      grad.addColorStop(1, tintHex(base, -0.2 - r() * 0.12));
+      texRoundRect(g, x, y, w, h, rad);
+      g.fillStyle = grad;
+      g.fill();
+
+      /* bisel superior */
+      g.strokeStyle = 'rgba(255,255,255,' + (0.04 + r() * 0.035).toFixed(3) + ')';
+      g.lineWidth = 1;
+      texRoundRect(g, x + 0.5, y + 0.5, w - 1, h - 1, Math.max(1, rad - 0.5));
+      g.stroke();
+
+      /* borde inferior en sombra */
+      g.strokeStyle = 'rgba(0,0,0,' + (0.16 + r() * 0.12).toFixed(3) + ')';
+      g.beginPath();
+      g.moveTo(x + rad, y + h - 0.8);
+      g.lineTo(x + w - rad, y + h - 0.8);
+      g.stroke();
+
+      /* poros y motas */
+      for (let i = 0; i < 13; i++) {
+        const px = x + 3 + r() * (w - 6);
+        const py = y + 3 + r() * (h - 6);
+        const ps = 0.35 + r() * 1.5;
+        g.fillStyle = r() < 0.58
+          ? 'rgba(0,0,0,' + (0.07 + r() * 0.16).toFixed(3) + ')'
+          : 'rgba(255,255,255,' + (0.02 + r() * 0.045).toFixed(3) + ')';
+        g.beginPath();
+        g.arc(px, py, ps, 0, TAU);
+        g.fill();
+      }
+
+      /* grietas finas */
+      if (r() < 0.52) {
+        let cx = x + w * (0.15 + r() * 0.7);
+        let cy = y + h * (0.1 + r() * 0.35);
+        g.strokeStyle = 'rgba(0,0,0,' + (0.18 + r() * 0.14).toFixed(3) + ')';
+        g.lineWidth = 0.7 + r() * 0.9;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(cx, cy);
+        const segs = 2 + Math.floor(r() * 3);
+        for (let sIdx = 0; sIdx < segs; sIdx++) {
+          cx += (r() - 0.5) * w * 0.34;
+          cy += h * (0.08 + r() * 0.18);
+          g.lineTo(cx, cy);
+        }
+        g.stroke();
+        if (r() < 0.22) {
+          g.strokeStyle = alphaHex(th.glow, 0.12 + r() * 0.08);
+          g.lineWidth = 0.65;
+          g.stroke();
+        }
+      }
+    }
+  }
+
+  return cv;
+}
+
+function buildWallTexture(th) {
+  const S = 320;
+  const rows = 8;
+  const bw = 80;
+  const bh = 40;
+  const cols = S / bw;
+  const cv = makeTextureCanvas(S);
+  const g = cv.getContext('2d');
+  const seed = strHash('wall|' + th.wall + '|' + th.wallBrick + '|' + th.wallLight);
+  const rng = makeRng(seed);
+
+  g.fillStyle = th.wallMortar;
+  g.fillRect(0, 0, S, S);
+
+  for (let i = 0; i < 1800; i++) {
+    const x = rng() * S;
+    const y = rng() * S;
+    const s = 0.3 + rng() * 1.6;
+    g.fillStyle = rng() < 0.5 ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.09)';
+    g.fillRect(x, y, s, s);
+  }
+
+  const bricks = [th.wallBrick, th.wall, th.wallLight, th.wallBrick];
+  for (let row = 0; row < rows; row++) {
+    const off = (row % 2) * (bw / 2);
+    for (let k = -1; k <= cols; k++) {
+      const x = k * bw + off;
+      const y = row * bh;
+      const ci = ((k % cols) + cols) % cols;
+      const r = makeRng(seed ^ Math.imul(row + 3, 374761393) ^ Math.imul(ci + 7, 668265263));
+      const pad = 1.6 + r() * 1.2;
+      const bx = x + pad;
+      const by = y + pad;
+      const bwi = bw - pad * 2;
+      const bhi = bh - pad * 2;
+      const base = bricks[Math.floor(r() * bricks.length)];
+
+      const grad = g.createLinearGradient(0, by, 0, by + bhi);
+      grad.addColorStop(0, tintHex(base, 0.13 + r() * 0.06));
+      grad.addColorStop(0.5, base);
+      grad.addColorStop(1, tintHex(base, -0.2 - r() * 0.12));
+      texRoundRect(g, bx, by, bwi, bhi, 2 + r() * 2.5);
+      g.fillStyle = grad;
+      g.fill();
+
+      /* bisel */
+      g.strokeStyle = 'rgba(255,255,255,' + (0.045 + r() * 0.04).toFixed(3) + ')';
+      g.lineWidth = 1;
+      g.stroke();
+
+      /* sombra inferior */
+      g.strokeStyle = 'rgba(0,0,0,' + (0.22 + r() * 0.12).toFixed(3) + ')';
+      g.beginPath();
+      g.moveTo(bx + 2, by + bhi - 0.8);
+      g.lineTo(bx + bwi - 2, by + bhi - 0.8);
+      g.stroke();
+
+      /* desconchones */
+      if (r() < 0.55) {
+        const corner = Math.floor(r() * 4);
+        const cx = corner === 0 || corner === 3 ? bx + 1 : bx + bwi - 1;
+        const cy = corner < 2 ? by + 1 : by + bhi - 1;
+        const cs = 2 + r() * 4;
+        g.fillStyle = alphaHex(th.wallMortar, 0.7);
+        g.beginPath();
+        g.moveTo(cx, cy);
+        g.lineTo(cx + (cx < bx + bwi / 2 ? cs : -cs), cy + (r() - 0.5) * cs);
+        g.lineTo(cx + (r() - 0.5) * cs, cy + (cy < by + bhi / 2 ? cs : -cs));
+        g.closePath();
+        g.fill();
+      }
+
+      /* motas */
+      for (let i = 0; i < 7; i++) {
+        const px = bx + 2 + r() * (bwi - 4);
+        const py = by + 2 + r() * (bhi - 4);
+        const ps = 0.3 + r() * 1.2;
+        g.fillStyle = r() < 0.6
+          ? 'rgba(0,0,0,' + (0.08 + r() * 0.14).toFixed(3) + ')'
+          : 'rgba(255,255,255,' + (0.02 + r() * 0.04).toFixed(3) + ')';
+        g.beginPath();
+        g.arc(px, py, ps, 0, TAU);
+        g.fill();
+      }
+
+      /* grieta corta */
+      if (r() < 0.3) {
+        let cx = bx + bwi * (0.2 + r() * 0.6);
+        let cy = by + bhi * (0.15 + r() * 0.3);
+        g.strokeStyle = 'rgba(0,0,0,' + (0.2 + r() * 0.15).toFixed(3) + ')';
+        g.lineWidth = 0.7 + r() * 0.7;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(cx, cy);
+        for (let sIdx = 0; sIdx < 2; sIdx++) {
+          cx += (r() - 0.5) * bwi * 0.3;
+          cy += bhi * (0.12 + r() * 0.16);
+          g.lineTo(cx, cy);
+        }
+        g.stroke();
+      }
+    }
+  }
+
+  return cv;
+}
+
+function getThemeTextures(th) {
+  let tex = themeTextures.get(th);
+  if (!tex) {
+    tex = { floor: buildFloorTexture(th), wall: buildWallTexture(th) };
+    tex.floorPattern = ctx.createPattern(tex.floor, 'repeat');
+    tex.wallPattern = ctx.createPattern(tex.wall, 'repeat');
+    themeTextures.set(th, tex);
+  }
+  return tex;
+}
+
 function drawFloor() {
   const th = world.theme;
-  ctx.fillStyle = th.floor;
+  const tex = getThemeTextures(th);
+
+  /* losas de piedra */
+  ctx.fillStyle = tex.floorPattern || th.floor;
   ctx.fillRect(0, 0, world.w, world.h);
 
-  const gs = 64;
-  ctx.strokeStyle = th.grid;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  const x0 = Math.floor(view.l / gs) * gs;
-  const y0 = Math.floor(view.t / gs) * gs;
-  for (let x = x0; x < view.r + gs; x += gs) {
-    ctx.moveTo(x, view.t);
-    ctx.lineTo(x, view.b);
+  /* manchas grandes en coordenadas del mundo: rompen la repetición */
+  if (world.stains) {
+    for (const s of world.stains) {
+      if (s.x + s.r < view.l || s.x - s.r > view.r || s.y + s.r < view.t || s.y - s.r > view.b) continue;
+      if (!s._g) {
+        const rg = s._g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
+        if (s.glow) {
+          rg.addColorStop(0, alphaHex(th.glow, s.a * 0.55));
+          rg.addColorStop(0.55, alphaHex(th.glow, s.a * 0.18));
+          rg.addColorStop(1, alphaHex(th.glow, 0));
+        } else {
+          rg.addColorStop(0, 'rgba(0,0,0,' + s.a.toFixed(3) + ')');
+          rg.addColorStop(0.6, 'rgba(0,0,0,' + (s.a * 0.45).toFixed(3) + ')');
+          rg.addColorStop(1, 'rgba(0,0,0,0)');
+        }
+      }
+      ctx.fillStyle = s._g;
+      ctx.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
+    }
   }
-  for (let y = y0; y < view.b + gs; y += gs) {
-    ctx.moveTo(view.l, y);
-    ctx.lineTo(view.r, y);
-  }
-  ctx.stroke();
 
   /* decoración */
   for (const d of world.deco) {
     if (d.x < view.l - 20 || d.x > view.r + 20 || d.y < view.t - 20 || d.y > view.b + 20) continue;
     if (d.type === 'rock') {
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, d.s, 0, TAU);
+      const a0 = d.ph;
+      const shadowPoly = (ox, oy, scale) => {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = a0 + (i / 6) * TAU;
+          const rr = d.s * scale * (0.72 + 0.3 * Math.sin(i * 2.4 + d.ph));
+          const x = d.x + Math.cos(a) * rr + ox;
+          const y = d.y + Math.sin(a) * rr + oy;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      };
+
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      shadowPoly(1.5, 2.3, 1);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,180,140,0.05)';
-      ctx.beginPath();
-      ctx.arc(d.x - d.s * 0.25, d.y - d.s * 0.25, d.s * 0.5, 0, TAU);
+
+      const rockGrad = ctx.createLinearGradient(d.x - d.s, d.y - d.s, d.x + d.s, d.y + d.s);
+      rockGrad.addColorStop(0, alphaHex(th.wallEdge, 0.3));
+      rockGrad.addColorStop(0.5, alphaHex(th.stone2, 0.6));
+      rockGrad.addColorStop(1, alphaHex(th.wallDark, 0.75));
+      ctx.fillStyle = rockGrad;
+      shadowPoly(-0.6, -0.8, 0.92);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
     } else if (d.type === 'crack') {
-      ctx.strokeStyle = 'rgba(255,110,50,0.09)';
-      ctx.lineWidth = d.s;
+      const ax = Math.cos(d.a);
+      const ay = Math.sin(d.a);
+      const ex = d.x + ax * d.len;
+      const ey = d.y + ay * d.len;
+      const mx = d.x + ax * d.len * 0.5 + Math.cos(d.a + 1.2) * d.len * 0.22;
+      const my = d.y + ay * d.len * 0.5 + Math.sin(d.a + 1.2) * d.len * 0.22;
+
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(0,0,0,0.42)';
+      ctx.lineWidth = d.s + 1.1;
       ctx.beginPath();
       ctx.moveTo(d.x, d.y);
-      ctx.lineTo(d.x + Math.cos(d.a) * d.len, d.y + Math.sin(d.a) * d.len);
+      ctx.quadraticCurveTo(mx, my, ex, ey);
+      ctx.stroke();
+
+      ctx.strokeStyle = alphaHex(th.glow, 0.22);
+      ctx.lineWidth = Math.max(0.6, d.s * 0.5);
+      ctx.stroke();
+
+      const bx = d.x + ax * d.len * 0.45;
+      const by = d.y + ay * d.len * 0.45;
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+      ctx.lineWidth = Math.max(0.6, d.s * 0.6);
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(d.a + 0.9) * d.len * 0.35, by + Math.sin(d.a + 0.9) * d.len * 0.35);
       ctx.stroke();
     }
   }
@@ -2130,19 +2507,95 @@ function drawFloor() {
 
 function drawWalls() {
   const th = world.theme;
+  const tex = getThemeTextures(th);
+
   for (const w of world.walls) {
-    if (w.x + w.w < view.l - 20 || w.x > view.r + 20 || w.y + w.h < view.t - 20 || w.y > view.b + 20) continue;
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillRect(w.x + 6, w.y + 7, w.w, w.h);
-    ctx.fillStyle = th.wall;
+    if (w.x + w.w < view.l - 30 || w.x > view.r + 30 || w.y + w.h < view.t - 30 || w.y > view.b + 30) continue;
+
+    /* sombra de contacto (barata, sin shadowBlur) */
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(w.x + 9, w.y + 11, w.w, w.h);
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.fillRect(w.x + 5, w.y + 7, w.w, w.h);
+
+    /* piedra */
+    ctx.fillStyle = tex.wallPattern || th.wall;
     ctx.fillRect(w.x, w.y, w.w, w.h);
-    ctx.fillStyle = th.top;
-    ctx.fillRect(w.x, w.y, w.w, 4);
-    ctx.strokeStyle = th.wallEdge;
+
+    /* gradientes por muro: se calculan una sola vez */
+    if (!w._grad) {
+      const lg = ctx.createLinearGradient(w.x, w.y, w.x + w.w * 0.3, w.y + w.h);
+      lg.addColorStop(0, 'rgba(255,245,235,0.09)');
+      lg.addColorStop(0.3, 'rgba(255,245,235,0.015)');
+      lg.addColorStop(0.72, 'rgba(0,0,0,0.06)');
+      lg.addColorStop(1, 'rgba(0,0,0,0.32)');
+      const bg = ctx.createLinearGradient(0, w.y + w.h - 16, 0, w.y + w.h);
+      bg.addColorStop(0, 'rgba(0,0,0,0)');
+      bg.addColorStop(1, 'rgba(0,0,0,0.5)');
+      const rg = ctx.createLinearGradient(w.x + w.w - 14, 0, w.x + w.w, 0);
+      rg.addColorStop(0, 'rgba(0,0,0,0)');
+      rg.addColorStop(1, 'rgba(0,0,0,0.34)');
+      w._grad = { lg, bg, rg };
+    }
+
+    /* luz general desde arriba-izquierda */
+    ctx.fillStyle = w._grad.lg;
+    ctx.fillRect(w.x, w.y, w.w, w.h);
+
+    /* grietas y vetas de lava */
+    if (w.cracks && w.cracks.length) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(w.x + 2, w.y + 2, w.w - 4, w.h - 4);
+      ctx.clip();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const c of w.cracks) {
+        ctx.beginPath();
+        ctx.moveTo(w.x + c.pts[0][0], w.y + c.pts[0][1]);
+        for (let i = 1; i < c.pts.length; i++) ctx.lineTo(w.x + c.pts[i][0], w.y + c.pts[i][1]);
+        ctx.strokeStyle = 'rgba(0,0,0,0.52)';
+        ctx.lineWidth = c.w + 1.1;
+        ctx.stroke();
+        if (c.hot) {
+          /* brillo de lava sin shadowBlur */
+          ctx.strokeStyle = alphaHex(th.glow, 0.12);
+          ctx.lineWidth = Math.max(3, c.w * 3.2);
+          ctx.stroke();
+          ctx.strokeStyle = alphaHex(th.glow, 0.5);
+          ctx.lineWidth = Math.max(0.7, c.w * 0.55);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = 'rgba(255,255,255,0.055)';
+          ctx.lineWidth = 0.6;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    /* biseles */
+    ctx.fillStyle = 'rgba(255,240,225,0.10)';
+    ctx.fillRect(w.x + 1, w.y + 1, w.w - 2, 2);
+    ctx.fillStyle = alphaHex(th.top, 0.32);
+    ctx.fillRect(w.x + 1, w.y + 3, w.w - 2, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.045)';
+    ctx.fillRect(w.x + 1, w.y + 4, 2, w.h - 8);
+
+    /* base y lado derecho en sombra */
+    ctx.fillStyle = w._grad.bg;
+    ctx.fillRect(w.x, w.y + w.h - 16, w.w, 16);
+
+    ctx.fillStyle = w._grad.rg;
+    ctx.fillRect(w.x + w.w - 14, w.y, 14, w.h);
+
+    /* contorno */
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
     ctx.lineWidth = 2;
     ctx.strokeRect(w.x + 1, w.y + 1, w.w - 2, w.h - 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-    ctx.fillRect(w.x, w.y + w.h - 5, w.w, 5);
+    ctx.strokeStyle = alphaHex(th.wallEdge, 0.3);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(w.x + 2.5, w.y + 2.5, w.w - 5, w.h - 5);
   }
 }
 

@@ -23,7 +23,7 @@ solo archivo HTML, sin instalación y sin dependencias.
 
 ## Créditos
 
-Creado por **PARABELLUM TECHNOLOGY & INDUSTRIES**.
+Creado por ivnblk.
 
 ---
 

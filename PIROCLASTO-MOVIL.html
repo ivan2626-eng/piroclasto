@@ -22,8 +22,13 @@
     font-family:"Segoe UI", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing:antialiased; user-select:none;
   }
-  #game{ position:fixed; inset:0; width:100vw; height:100vh; display:block; cursor:none; }
-  #ui{ position:fixed; inset:0; pointer-events:none; }
+  #game{ position:fixed; inset:0; width:100vw; height:100vh; display:block; cursor:none; z-index:0; }
+  #ui{ position:fixed; inset:0; pointer-events:none; z-index:2; }
+  #safe-top{
+    position:fixed; left:0; top:0; width:1px;
+    height:env(safe-area-inset-top, 0px);
+    pointer-events:none; visibility:hidden;
+  }
 
   .screen{
     position:absolute; inset:0; display:flex; flex-direction:column;
@@ -143,7 +148,7 @@
   html.touch #game{ cursor:default; }
 
   #touch{
-    position:fixed; inset:0; z-index:4; display:none; pointer-events:none;
+    position:fixed; inset:0; z-index:6; display:none; pointer-events:none;
     touch-action:none; font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
   }
   html.touch #touch{ display:block; }
@@ -227,13 +232,13 @@
     color:#b9a39a; border-color:rgba(255,255,255,.16);
   }
   #btn-touch-pause, #btn-touch-sound{
-    position:absolute; top:calc(env(safe-area-inset-top, 0px) + 8px);
-    width:34px; height:34px; padding:0;
-    border-radius:10px; font-size:13px;
+    position:absolute; top:calc(env(safe-area-inset-top, 0px) + 4px);
+    width:30px; height:30px; padding:0;
+    border-radius:9px; font-size:12px;
   }
-  #btn-touch-pause{ left:50%; transform:translateX(-50%); }
+  #btn-touch-pause{ right:calc(env(safe-area-inset-right, 0px) + 46px); }
   #btn-touch-sound{
-    left:calc(50% + 40px); transform:translateX(-50%);
+    right:calc(env(safe-area-inset-right, 0px) + 10px);
     background:rgba(8,6,12,.72); color:#ffd166; border-color:rgba(255,255,255,.18);
   }
   #btn-touch-sound.off{ display:none; }
@@ -278,10 +283,17 @@
   @media (max-width:340px){
     #btn-touch-dash{ right:calc(env(safe-area-inset-right, 0px) + 10px); }
   }
+  @media (max-height:560px){
+    #btn-touch-dash{
+      width:clamp(48px, 9vw, 58px); height:clamp(48px, 9vw, 58px);
+      bottom:calc(env(safe-area-inset-bottom, 0px) + 18px + clamp(96px, 23vw, 150px) * var(--stick-scale));
+    }
+  }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="safe-top" aria-hidden="true"></div>
 
 <div id="ui">
   <!-- MENÚ -->
@@ -515,19 +527,24 @@ const isTouch = forceTouch ||
   ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 if (isTouch) document.documentElement.classList.add('touch');
 let DPR = 1, W = 0, H = 0, zoom = 1;
+let viewTop = 0, HUD_SAFE = 0;
 let vignette = null;
 
 function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   W = window.innerWidth;
   H = window.innerHeight;
+  const safeEl = byId('safe-top');
+  HUD_SAFE = safeEl ? Math.round(safeEl.getBoundingClientRect().height || 0) : 0;
+  viewTop = HUD_SAFE + (isTouch ? 38 : 44);
   canvas.width = Math.max(1, Math.round(W * DPR));
   canvas.height = Math.max(1, Math.round(H * DPR));
   canvas.style.width = W + 'px';
   canvas.style.height = H + 'px';
+  const viewH = Math.max(120, H - viewTop);
   zoom = isTouch
-    ? clamp(Math.min(W, H) / 640, 0.55, 1.05)
-    : clamp(H / 780, 0.62, 1.5);
+    ? clamp(Math.min(W, viewH) / 640, 0.55, 1.05)
+    : clamp(viewH / 780, 0.62, 1.5);
   if (isTouch) layoutTouchTopButtons();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.78);
@@ -852,9 +869,10 @@ function cycleWeapon(dir) {
 }
 
 function pointerWorld() {
+  const cy = viewTop + (H - viewTop) / 2;
   return {
     x: cam.x + (input.mx - W / 2) / zoom,
-    y: cam.y + (input.my - H / 2) / zoom,
+    y: cam.y + (input.my - cy) / zoom,
   };
 }
 
@@ -991,23 +1009,8 @@ applyStickScale(stickPct, false);
 
 function layoutTouchTopButtons() {
   if (!isTouch) return;
-  const pauseBtn = byId('btn-touch-pause');
   const soundBtn = byId('btn-touch-sound');
-  if (!pauseBtn || !soundBtn) return;
-  const pad = 10;
-  const hpW = Math.min(226, Math.max(148, W * 0.42));
-  const mmW = Math.min(132, Math.max(96, W * 0.3));
-  const hpRight = pad + hpW;
-  const mmLeft = W - pad - mmW;
-  const gap = mmLeft - hpRight;
-  const center = (hpRight + mmLeft) / 2;
-  const showSound = gap >= 34 * 2 + 12;
-  soundBtn.classList.toggle('off', !showSound);
-  const offset = showSound ? 20 : 0;
-  pauseBtn.style.left = (center - offset) + 'px';
-  pauseBtn.style.transform = 'translateX(-50%)';
-  soundBtn.style.left = (center + offset) + 'px';
-  soundBtn.style.transform = 'translateX(-50%)';
+  if (soundBtn) soundBtn.classList.remove('off');
 }
 
 function enterFullscreen() {
@@ -4450,62 +4453,84 @@ function drawMiniMap(x, y, w, h) {
   ctx.restore();
 }
 
+function drawHudBand(bandH, compact) {
+  const contentH = compact ? 38 : 44;
+  const top = bandH - contentH;
+  const pad = compact ? 10 : 18;
+  const cy = top + contentH / 2;
+
+  const bg = ctx.createLinearGradient(0, 0, 0, bandH);
+  bg.addColorStop(0, 'rgba(7,5,11,0.98)');
+  bg.addColorStop(1, 'rgba(16,10,20,0.94)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, bandH);
+
+  const line = ctx.createLinearGradient(0, 0, W, 0);
+  line.addColorStop(0, 'rgba(255,120,40,0.6)');
+  line.addColorStop(0.5, 'rgba(255,180,90,0.2)');
+  line.addColorStop(1, 'rgba(125,249,255,0.45)');
+  ctx.fillStyle = line;
+  ctx.fillRect(0, bandH - 1.5, W, 1.5);
+
+  const fs = compact ? 10 : 12.5;
+  uiText('NIVEL ' + String(game.level).padStart(2, '0'), pad + 1, cy, fs, '#ffb347', 'left', 800);
+
+  const bx = pad + (compact ? 60 : 82);
+  const bw = compact ? Math.min(112, Math.max(64, W * 0.2)) : 176;
+  const bh = compact ? 8 : 9;
+  const bwidth = Math.max(40, Math.min(bw, W * 0.5));
+  const frac = clamp(player.hp / player.maxHp, 0, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  rrectPath(bx, cy - bh / 2, bwidth, bh, bh / 2);
+  ctx.fill();
+  const hpColor = frac > 0.5 ? '#62e39a' : frac > 0.25 ? '#ffb347' : '#ff4d4d';
+  if (frac > 0) {
+    ctx.fillStyle = hpColor;
+    rrectPath(bx + 1, cy - bh / 2 + 1, Math.max(2, (bwidth - 2) * frac), bh - 2, (bh - 2) / 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 1;
+  rrectPath(bx, cy - bh / 2, bwidth, bh, bh / 2);
+  ctx.stroke();
+
+  const hpLabel = (compact && W < 340) ? String(Math.ceil(player.hp)) : Math.ceil(player.hp) + '/' + player.maxHp;
+  uiText(hpLabel, bx + bwidth + (compact ? 5 : 8), cy + 0.5,
+    compact ? 8.5 : 10, '#d9c6bc', 'left', 700, 0.85);
+
+  if (!compact) {
+    const kx = bx + bwidth + 66;
+    uiText('LLAVES ' + game.keysGot + '/' + game.keysNeed, kx, cy, 10, '#ffd166', 'left', 800, 0.9);
+    if (W > 860) {
+      const ready = player.dashCd <= 0;
+      uiText(ready ? 'ESQUIVA LISTA' : 'ESQUIVA ' + player.dashCd.toFixed(1) + 's',
+        kx + 92, cy, 9.5, ready ? '#7df9ff' : '#8b7a74', 'left', 700, 0.85);
+    }
+  }
+
+  const btnArea = compact ? 78 : 0;
+  const pts = (compact ? 'PTS ' : 'PUNTOS ') + fmt(game.score);
+  uiText(pts, W - pad - btnArea, cy, compact ? 9 : 11, '#ffd166', 'right', 800, 0.95);
+}
+
 function drawHUD() {
   if (!player || !run) return;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const compact = isTouch;
   const pad = compact ? 10 : 18;
 
-  /* -------- vida / nivel / puntos -------- */
-  const hpW = compact
-    ? Math.min(226, Math.max(148, W * 0.42))
-    : Math.min(336, Math.max(230, W * 0.36));
-  const panelH = compact ? 68 : 92;
-  panel(pad, pad, hpW, panelH);
-  uiText('NIVEL ' + String(game.level).padStart(2, '0'),
-    pad + (compact ? 10 : 14), pad + (compact ? 18 : 24), compact ? 17 : 21,
-    '#ffb347', 'left', 800);
-  uiText('PUNTOS ' + fmt(game.score),
-    pad + hpW - (compact ? 10 : 14), pad + (compact ? 18 : 25), compact ? 8.5 : 10.5,
-    '#ffd166', 'right', 800, 0.9);
+  /* -------- franja superior: nivel, vida y puntos (fuera del campo de juego) -------- */
+  drawHudBand(viewTop, compact);
 
-  const bx = pad + (compact ? 10 : 14);
-  const by = pad + (compact ? 33 : 48);
-  const bwidth = hpW - (compact ? 20 : 28);
-  const bh = compact ? 13 : 17;
-  const frac = clamp(player.hp / player.maxHp, 0, 1);
-  ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  rrectPath(bx, by, bwidth, bh, 5);
-  ctx.fill();
-  const hpColor = frac > 0.5 ? '#62e39a' : frac > 0.25 ? '#ffb347' : '#ff4d4d';
-  if (frac > 0) {
-    ctx.fillStyle = hpColor;
-    rrectPath(bx + 1.5, by + 1.5, Math.max(2, (bwidth - 3) * frac), bh - 3, 4);
-    ctx.fill();
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-  ctx.lineWidth = 1;
-  rrectPath(bx, by, bwidth, bh, 5);
-  ctx.stroke();
-  uiText(Math.ceil(player.hp) + ' / ' + player.maxHp,
-    bx + bwidth - 7, by + bh / 2 + 1, compact ? 8 : 10, '#0b0710', 'right', 800, 0.85);
-
-  if (compact) {
-    uiText('LLAVES ' + game.keysGot + '/' + game.keysNeed, bx, by + 22, 8, '#ffd166', 'left', 800, 0.9);
-  } else {
-    const dashReady = player.dashCd <= 0;
-    uiText(dashReady ? 'ESQUIVA LISTA' : 'ESQUIVA ' + player.dashCd.toFixed(1) + 's',
-      bx, by + 32, 8.5, dashReady ? '#7df9ff' : '#8b7a74', 'left', 700, 0.85);
-  }
-
-  /* -------- minimapa -------- */
+  /* -------- minimapa (bajo la franja) -------- */
+  const short = H < 560;
   const mmW = compact
-    ? Math.min(132, Math.max(96, W * 0.3))
+    ? Math.min(short ? 104 : 112, Math.max(80, W * (short ? 0.18 : 0.25)))
     : (W < 940 ? 164 : 208);
   const mmH = compact
-    ? Math.min(108, Math.max(78, mmW * 0.86))
+    ? (short ? Math.min(78, Math.max(58, mmW * 0.72)) : Math.min(90, Math.max(66, mmW * 0.82)))
     : (W < 940 ? 112 : 128);
-  drawMiniMap(W - pad - mmW, pad, mmW, mmH);
+  drawMiniMap(W - pad - mmW, viewTop + pad, mmW, mmH);
 
   /* -------- armas (solo escritorio) -------- */
   if (!compact) {
@@ -4550,16 +4575,11 @@ function drawHUD() {
 
   /* -------- jefe -------- */
   if (boss && !boss.dead && boss.hp > 0) {
-    let bw, bx2, by2;
-    if (compact) {
-      bw = Math.min(W - pad * 2, 620);
-      bx2 = (W - bw) / 2;
-      by2 = pad + Math.max(panelH, mmH) + 12;
-    } else {
-      bw = Math.max(180, Math.min(560, W - 500));
-      bx2 = (W - bw) / 2;
-      by2 = W < 900 ? 124 : 26;
-    }
+    let bw;
+    if (compact) bw = Math.min(W - pad * 2, 620);
+    else bw = Math.max(180, Math.min(560, W - 500));
+    const bx2 = (W - bw) / 2;
+    const by2 = viewTop + pad + mmH + 10;
     uiText('ARCHIDEMONIO', W / 2, by2 - 5, compact ? 8.5 : 10, '#ffb347', 'center', 800, 0.9);
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     rrectPath(bx2, by2 + 2, bw, 10, 5);
@@ -4583,7 +4603,7 @@ function drawHUD() {
   if (game.banner) {
     const b = game.banner;
     const a = Math.min(1, (b.max - b.t) / 0.35, b.t / 0.7);
-    const y = H * (compact ? (W > H ? 0.5 : 0.36) : 0.27);
+    const y = viewTop + (H - viewTop) * (compact ? (W > H ? 0.5 : 0.36) : 0.3);
     const titleSize = compact ? clamp(W * 0.045, 24, 38) : clamp(W * 0.035, 26, 46);
     uiText(b.title, W / 2, y, titleSize, '#ffb347', 'center', 900, a);
     ctx.save();
@@ -4611,7 +4631,7 @@ function drawHUD() {
     g.addColorStop(0, 'rgba(255,0,0,0)');
     g.addColorStop(1, 'rgba(255,20,20,' + pulse.toFixed(3) + ')');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, viewTop, W, Math.max(0, H - viewTop));
   }
 
   /* -------- mira -------- */
@@ -4621,7 +4641,7 @@ function drawHUD() {
     let x, y;
     if (compact) {
       const px = W / 2 + (player.x - cam.x) * zoom;
-      const py = H / 2 + (player.y - cam.y) * zoom;
+      const py = viewTop + (H - viewTop) / 2 + (player.y - cam.y) * zoom;
       const reach = Math.min(W, H) * 0.19 + 26;
       x = px + Math.cos(player.aim) * reach;
       y = py + Math.sin(player.aim) * reach;
@@ -4679,7 +4699,10 @@ function render() {
   const sy = (Math.random() * 2 - 1) * sh;
 
   ctx.save();
-  ctx.translate(W / 2 + sx, H / 2 + sy);
+  ctx.beginPath();
+  ctx.rect(0, viewTop, W, Math.max(0, H - viewTop));
+  ctx.clip();
+  ctx.translate(W / 2 + sx, viewTop + (H - viewTop) / 2 + sy);
   ctx.scale(zoom, zoom);
   ctx.translate(-cam.x, -cam.y);
   drawWorld();

@@ -381,6 +381,33 @@
       width:clamp(54px, 12vw, 68px); height:clamp(40px, 10vw, 50px);
     }
   }
+  /* HORIZONTAL: dock compacto de una sola fila.
+     Joysticks a los lados, definitiva y esquiva junto a ellos y armas en el centro.
+     Así la franja de juego gana toda la altura que antes ocupaba la barra superior. */
+  @media (orientation:landscape) and (max-height:620px) and (min-width:480px){
+    html.touch .stick{ bottom:calc(env(safe-area-inset-bottom, 0px) + 10px); }
+    html.touch #weapon-bar{
+      bottom:calc(env(safe-area-inset-bottom, 0px) + 10px);
+      gap:4px;
+    }
+    html.touch #btn-touch-ult{
+      bottom:calc(env(safe-area-inset-bottom, 0px) + 10px);
+      left:calc(env(safe-area-inset-left, 0px) + 12px + var(--stick-size) * var(--stick-scale) + 8px);
+      width:clamp(58px, 11vw, 72px); height:clamp(40px, 10vw, 50px);
+    }
+    html.touch #btn-touch-dash{
+      bottom:calc(env(safe-area-inset-bottom, 0px) + 10px);
+      right:calc(env(safe-area-inset-right, 0px) + 12px + var(--stick-size) * var(--stick-scale) + 8px);
+      width:clamp(46px, 9vw, 54px); height:clamp(40px, 10vw, 50px);
+    }
+    html.touch .tbtn{ font-size:9px; letter-spacing:.06em; }
+  }
+  @media (orientation:landscape) and (max-height:620px) and (min-width:480px) and (max-width:640px){
+    html.touch #weapon-bar{ gap:2px; }
+    html.touch .wbtn{ width:clamp(34px, 7.6vw, 44px); }
+    html.touch #btn-touch-ult{ width:clamp(46px, 9.5vw, 58px); }
+    html.touch #btn-touch-dash{ width:clamp(40px, 8vw, 50px); }
+  }
 </style>
 </head>
 <body>
@@ -467,8 +494,8 @@
         <span class="lbl">Tamaño de joysticks</span>
         <span class="val" id="stick-size-val">100%</span>
       </div>
-      <input type="range" id="stick-size" min="55" max="115" step="5" value="100" aria-label="Tamaño de los joysticks en pantalla" />
-      <div class="hint">Desliza a la izquierda para hacerlos más pequeños. Se guarda para la próxima partida.</div>
+      <input type="range" id="stick-size" min="40" max="150" step="5" value="100" aria-label="Tamaño de los joysticks en pantalla" />
+      <div class="hint">Mueve a la izquierda para hacerlos más pequeños y a la derecha para hacerlos más grandes. Se guarda para la próxima partida.</div>
     </div>
     <button class="btn" id="btn-resume">Reanudar <span class="key">P</span></button>
     <button class="btn ghost" id="btn-restart">Reiniciar partida</button>
@@ -668,18 +695,21 @@ function resize() {
 
   const stickBase = clamp(isTouch && H < 560 ? 64 : 78, Math.min(W * 0.23, H * 0.17), 140);
   const stickScale = typeof stickPct === 'number' ? stickPct / 100 : 1;
+  /* en horizontal el dock se compacta a una sola fila: joysticks, botones y armas */
+  const compactDock = isTouch && W > H && H <= 620 && W >= 480;
   /* altura real de la fila de controles: misma fórmula que el CSS */
   const barHeight = Math.round(clamp(W * 0.10, 40, 50));
   const touchRow = isTouch
     ? (H < 560 ? barHeight : Math.max(barHeight, Math.round(clamp(W * 0.095, 46, 50))))
     : barHeight;
-  const dockContent = Math.round((isTouch ? stickBase * stickScale : 0) + 14 + touchRow);
+  const rowH = Math.max(stickBase * stickScale, touchRow, compactDock ? 46 : 0);
+  const dockContent = Math.round(compactDock ? rowH + 12 : (isTouch ? stickBase * stickScale : 0) + 14 + touchRow);
   document.documentElement.style.setProperty('--stick-size', stickBase + 'px');
   document.documentElement.style.setProperty('--dock-h', dockContent + 'px');
 
-  viewTop = HUD_SAFE + (isTouch ? (H < 620 ? 64 : 96) : 86);
+  viewTop = HUD_SAFE + (isTouch ? (compactDock ? 56 : (H < 620 ? 64 : 96)) : 86);
   viewBottom = isTouch
-    ? Math.round(SAFE_BOTTOM + Math.min(dockContent, Math.max(H * 0.4, 122)))
+    ? Math.round(SAFE_BOTTOM + dockContent)
     : 84;
   if (H - viewTop - viewBottom < 140) {
     viewTop = Math.max(HUD_SAFE + 46, H - viewBottom - 140);
@@ -1242,8 +1272,8 @@ function updateSoundLabel() {
 }
 
 /* Tamaño ajustable de los joysticks (se guarda en el dispositivo) */
-const STICK_MIN = 55;
-const STICK_MAX = 115;
+const STICK_MIN = 40;
+const STICK_MAX = 150;
 let stickPct = 100;
 try {
   const savedStick = Number(localStorage.getItem('piroclasto-stick'));

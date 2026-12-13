@@ -11,7 +11,9 @@ solo archivo HTML, sin instalación y sin dependencias.
 
 - **Móvil:** joystick izquierdo para moverte, derecho para apuntar y disparar.
   Botón **ESQUIVA** para el dash y botón **MISIL · CONJURO** para la definitiva
-  (recarga 5 s). Armas con **1 · 2 · 3 · 4**.
+  (recarga 5 s). Armas con **1 · 2 · 3 · 4**. En **Pausa** puedes ajustar el
+  tamaño de los joysticks del **40 % al 150 %**; en horizontal el panel de
+  controles se compacta en una sola fila para ampliar la zona de juego.
 - **PC:** WASD o flechas, ratón para apuntar, clic para disparar, **F** o **X**
   para la definitiva, SHIFT para esquivar, **1 · 2 · 3 · 4** para cambiar de
   arma, **P** pausa y **M** sonido.

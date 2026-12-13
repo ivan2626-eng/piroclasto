@@ -10,20 +10,27 @@ solo archivo HTML, sin instalación y sin dependencias.
 ## Controles
 
 - **Móvil:** joystick izquierdo para moverte, derecho para apuntar y disparar.
-  Botón **ESQUIVA** para el dash. Armas con **1 · 2 · 3 · 4**.
-- **PC:** WASD o flechas, ratón para apuntar, clic para disparar, SHIFT para
-  esquivar, **1 · 2 · 3 · 4** para cambiar de arma, **P** pausa y **M** sonido.
+  Botón **ESQUIVA** para el dash y botón **MISIL · CONJURO** para la definitiva
+  (recarga 5 s). Armas con **1 · 2 · 3 · 4**.
+- **PC:** WASD o flechas, ratón para apuntar, clic para disparar, **F** o **X**
+  para la definitiva, SHIFT para esquivar, **1 · 2 · 3 · 4** para cambiar de
+  arma, **P** pausa y **M** sonido.
 
 ## Contenido
 
-- Cuatro armas: pistola, metralleta, escopeta y rifle de plasma.
+- Dos clases con 100 de vida: **Tanke** (cuatro armas) y **Magical** (cuatro
+  hechizos infinitos).
+- Definitivas: misil blanco y rojo para Tanke; conjuro de las 4 magias con
+  orbes fluorescentes para Magical.
+- HUD superior y panel de controles separados del campo de juego; tu personaje
+  lleva un aro y un chevrón del color de su clase.
 - Llaves doradas y puerta de salida en cada cámara.
 - Jefes cada cinco niveles y dificultad creciente.
 - Minimapa, pausa, sonido y pantalla completa.
 
 ## Créditos
 
-Creado por **ivnblk**
+Creado por **PARABELLUM TECHNOLOGY & INDUSTRIES**
 
 ---
 

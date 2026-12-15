@@ -703,11 +703,11 @@ function resize() {
     ? (H < 560 ? barHeight : Math.max(barHeight, Math.round(clamp(W * 0.095, 46, 50))))
     : barHeight;
   const rowH = Math.max(stickBase * stickScale, touchRow, compactDock ? 46 : 0);
-  const dockContent = Math.round(compactDock ? rowH + 12 : (isTouch ? stickBase * stickScale : 0) + 14 + touchRow);
+  const dockContent = Math.round(compactDock ? rowH + 8 : (isTouch ? stickBase * stickScale : 0) + 14 + touchRow);
   document.documentElement.style.setProperty('--stick-size', stickBase + 'px');
   document.documentElement.style.setProperty('--dock-h', dockContent + 'px');
 
-  viewTop = HUD_SAFE + (isTouch ? (compactDock ? 56 : (H < 620 ? 64 : 96)) : 86);
+  viewTop = HUD_SAFE + (isTouch ? (compactDock ? 52 : (H < 620 ? 64 : 96)) : 86);
   viewBottom = isTouch
     ? Math.round(SAFE_BOTTOM + dockContent)
     : 84;
@@ -1606,9 +1606,9 @@ function makeEnemy(type, x, y, L) {
 
 function generateLevel(n) {
   const L = n;
-  /* mazmorra más estrecha en horizontal y más grande en vertical */
-  world.w = Math.round(clamp(1280 + L * 35, 1280, 1760));
-  world.h = Math.round(clamp(1320 + L * 45, 1320, 1960));
+  /* mazmorra ancha en horizontal, con altura suficiente para verla completa */
+  world.w = Math.round(clamp(1520 + L * 45, 1520, 2050));
+  world.h = Math.round(clamp(1160 + L * 35, 1160, 1600));
   world.theme = THEMES[(L - 1) % THEMES.length];
   getThemeTextures(world.theme);
   world.walls = [];

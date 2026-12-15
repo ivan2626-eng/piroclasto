@@ -1571,17 +1571,18 @@ function takeSpaced(pool, count, minSep, avoid = [], avoidSep = 0) {
 
 function makeEnemy(type, x, y, L) {
   const base = ENEMY_TYPES[type];
-  const hpMul = 1 + (L - 1) * 0.16;
+  const d = Math.max(0, L - 1); /* dificultad suave: sube poco a poco */
+  const hpMul = 1 + d * 0.10;
   const e = {
     type, x, y, r: base.r,
     hp: base.hp * hpMul,
     maxHp: base.hp * hpMul,
-    speed: base.speed * (1 + (L - 1) * 0.012),
+    speed: base.speed * (1 + d * 0.008),
     score: base.score,
-    fireRate: base.fireRate * Math.max(0.55, 1 - (L - 1) * 0.045),
+    fireRate: base.fireRate * Math.max(0.62, 1 - d * 0.03),
     range: base.range,
     contact: base.contact,
-    shootT: rand(1.0, 2.4),
+    shootT: rand(1.4, 2.8),
     contactT: 0,
     hitT: 0,
     t: rand(0, 10),
@@ -1589,8 +1590,8 @@ function makeEnemy(type, x, y, L) {
     aim: rand(0, TAU),
     phase: 0,
     slowT: 0,
-    atk1: rand(1.8, 3.0),
-    atk2: rand(1.0, 2.0),
+    atk1: rand(2.2, 3.4),
+    atk2: rand(1.4, 2.4),
     dead: false,
   };
   if (type === 'boss') {
@@ -1605,8 +1606,9 @@ function makeEnemy(type, x, y, L) {
 
 function generateLevel(n) {
   const L = n;
-  world.w = Math.round(clamp(1560 + L * 60, 1560, 2500));
-  world.h = Math.round(clamp(1080 + L * 35, 1080, 1500));
+  /* mazmorra más estrecha en horizontal y más grande en vertical */
+  world.w = Math.round(clamp(1280 + L * 35, 1280, 1760));
+  world.h = Math.round(clamp(1320 + L * 45, 1320, 1960));
   world.theme = THEMES[(L - 1) % THEMES.length];
   getThemeTextures(world.theme);
   world.walls = [];
@@ -1749,19 +1751,20 @@ function generateLevel(n) {
 
   /* enemigos */
   const bossLevel = L % 5 === 0;
-  let count = Math.min(24, 4 + L * 2);
-  if (bossLevel) count = Math.min(10, 4 + Math.floor(L / 2));
+  let count = Math.min(18, 3 + Math.floor(L * 1.15));
+  if (bossLevel) count = Math.min(7, 2 + Math.floor(L / 2));
   const spawnPool = shuffle(openPoints(100)).filter((p) =>
     Math.hypot(p.x - spawn.x, p.y - spawn.y) > 560 &&
     Math.hypot(p.x - doorCx, p.y - doorCy) > 260
   );
-  let enemyPts = takeSpaced(spawnPool, count, 78);
+  let enemyPts = takeSpaced(spawnPool, count, 86);
   while (enemyPts.length < count && spawnPool.length) enemyPts.push(spawnPool.pop());
   for (const p of enemyPts) {
     let type = 'imp';
     const roll = Math.random();
-    if (L >= 3 && roll < 0.2) type = 'brute';
-    else if (L >= 2 && roll < 0.56) type = 'caster';
+    if (L >= 4 && roll < 0.16) type = 'brute';
+    else if (L >= 3 && roll < 0.46) type = 'caster';
+    else if (L >= 2 && roll < 0.22) type = 'caster';
     enemies.push(makeEnemy(type, p.x, p.y, L));
   }
   if (bossLevel) {
@@ -1769,8 +1772,8 @@ function generateLevel(n) {
     let bp = bossPool.length ? bossPool[0] : null;
     let bd = -1;
     for (const p of bossPool) {
-      const d = Math.hypot(p.x - spawn.x, p.y - spawn.y);
-      if (d > bd) { bd = d; bp = p; }
+      const dist = Math.hypot(p.x - spawn.x, p.y - spawn.y);
+      if (dist > bd) { bd = dist; bp = p; }
     }
     if (!bp) {
       bp = { x: world.w * 0.72, y: world.h * 0.5 };
@@ -1783,23 +1786,14 @@ function generateLevel(n) {
 }
 
 function computeZoom() {
-  const viewH = playH();
-  if (isTouch) {
-    if (viewH >= W * 0.9) {
-      zoom = clamp(Math.max(W / 760, viewH / 1150), 0.46, 1.35);
-    } else {
-      zoom = clamp(Math.max(W / 1700, viewH / 760), 0.48, 1.35);
-    }
-  } else {
-    zoom = clamp(Math.max(W / 1700, viewH / 900), 0.5, 2.4);
-  }
   fitViewToWorld();
 }
 
 function fitViewToWorld() {
   if (!world || !world.w || !world.h) return;
-  const need = Math.max(W / world.w, playH() / world.h);
-  if (need > zoom) zoom = need;
+  const viewH = playH();
+  /* mostrar toda la mazmorra en la zona de juego */
+  zoom = clamp(Math.min(W / world.w, viewH / world.h), 0.12, 2.5);
 }
 
 function clampCam() {
@@ -2635,10 +2629,10 @@ function killEnemy(e) {
 
 function enemyShoot(e, ang) {
   const L = game.level;
-  const speed = Math.min(440, 250 + L * 12);
-  let dmg = 10 + L * 0.8;
-  if (e.type === 'caster') dmg = 11 + L * 0.9;
-  if (e.type === 'brute') dmg = 16 + L * 1.2;
+  const speed = Math.min(400, 235 + L * 8);
+  let dmg = 9 + L * 0.55;
+  if (e.type === 'caster') dmg = 10 + L * 0.65;
+  if (e.type === 'brute') dmg = 14 + L * 0.85;
   const tipX = e.x + Math.cos(ang) * (e.r + 8);
   const tipY = e.y + Math.sin(ang) * (e.r + 8);
   if (e.type === 'imp') {
@@ -2655,27 +2649,27 @@ function enemyShoot(e, ang) {
 function bossAttacks(e, dist) {
   const L = game.level;
   if (e.atk1 <= 0) {
-    e.atk1 = 3.1;
-    const n = 18;
+    e.atk1 = 3.6;
+    const n = 14;
     const spin = e.t * 0.35;
-    const speed = Math.min(330, 175 + L * 11);
+    const speed = Math.min(290, 160 + L * 7);
     for (let i = 0; i < n; i++) {
       const a = spin + (i / n) * TAU;
-      spawnFireball(e.x + Math.cos(a) * (e.r + 6), e.y + Math.sin(a) * (e.r + 6), a, speed, 15 + L, 10, '#ff7a2a');
+      spawnFireball(e.x + Math.cos(a) * (e.r + 6), e.y + Math.sin(a) * (e.r + 6), a, speed, 12 + L * 0.7, 10, '#ff7a2a');
     }
     game.shake = Math.min(20, game.shake + 9);
     sfx.enemyShoot();
   }
   if (e.atk2 <= 0 && dist < 1050 && hasLOS(e.x, e.y, player.x, player.y)) {
-    e.atk2 = 1.5;
+    e.atk2 = 1.9;
     const base = Math.atan2(player.y - e.y, player.x - e.x);
     for (let i = -1; i <= 1; i++) {
       spawnFireball(
         e.x + Math.cos(base) * (e.r + 6),
         e.y + Math.sin(base) * (e.r + 6),
         base + i * 0.17,
-        Math.min(470, 300 + L * 12),
-        16 + L,
+        Math.min(420, 270 + L * 8),
+        13 + L * 0.7,
         9,
         '#ff9a4d'
       );

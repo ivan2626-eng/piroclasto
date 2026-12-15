@@ -385,18 +385,18 @@
      Joysticks a los lados, definitiva y esquiva junto a ellos y armas en el centro.
      Así la franja de juego gana toda la altura que antes ocupaba la barra superior. */
   @media (orientation:landscape) and (max-height:620px) and (min-width:480px){
-    html.touch .stick{ bottom:calc(env(safe-area-inset-bottom, 0px) + 10px); }
+    html.touch .stick{ bottom:calc(env(safe-area-inset-bottom, 0px) + 6px); }
     html.touch #weapon-bar{
-      bottom:calc(env(safe-area-inset-bottom, 0px) + 10px);
+      bottom:calc(env(safe-area-inset-bottom, 0px) + 6px);
       gap:4px;
     }
     html.touch #btn-touch-ult{
-      bottom:calc(env(safe-area-inset-bottom, 0px) + 10px);
+      bottom:calc(env(safe-area-inset-bottom, 0px) + 6px);
       left:calc(env(safe-area-inset-left, 0px) + 12px + var(--stick-size) * var(--stick-scale) + 8px);
       width:clamp(58px, 11vw, 72px); height:clamp(40px, 10vw, 50px);
     }
     html.touch #btn-touch-dash{
-      bottom:calc(env(safe-area-inset-bottom, 0px) + 10px);
+      bottom:calc(env(safe-area-inset-bottom, 0px) + 6px);
       right:calc(env(safe-area-inset-right, 0px) + 12px + var(--stick-size) * var(--stick-scale) + 8px);
       width:clamp(46px, 9vw, 54px); height:clamp(40px, 10vw, 50px);
     }
@@ -693,21 +693,23 @@ function resize() {
   const safeBotEl = byId('safe-bottom');
   SAFE_BOTTOM = safeBotEl ? Math.round(safeBotEl.getBoundingClientRect().height || 0) : 0;
 
-  const stickBase = clamp(isTouch && H < 560 ? 64 : 78, Math.min(W * 0.23, H * 0.17), 140);
-  const stickScale = typeof stickPct === 'number' ? stickPct / 100 : 1;
   /* en horizontal el dock se compacta a una sola fila: joysticks, botones y armas */
   const compactDock = isTouch && W > H && H <= 620 && W >= 480;
+  const stickBase = compactDock
+    ? clamp(58, Math.min(W * 0.18, H * 0.16), 96)
+    : clamp(isTouch && H < 560 ? 64 : 78, Math.min(W * 0.23, H * 0.17), 140);
+  const stickScale = typeof stickPct === 'number' ? stickPct / 100 : 1;
   /* altura real de la fila de controles: misma fórmula que el CSS */
   const barHeight = Math.round(clamp(W * 0.10, 40, 50));
   const touchRow = isTouch
     ? (H < 560 ? barHeight : Math.max(barHeight, Math.round(clamp(W * 0.095, 46, 50))))
     : barHeight;
-  const rowH = Math.max(stickBase * stickScale, touchRow, compactDock ? 46 : 0);
-  const dockContent = Math.round(compactDock ? rowH + 8 : (isTouch ? stickBase * stickScale : 0) + 14 + touchRow);
+  const rowH = Math.max(stickBase * stickScale, touchRow, compactDock ? 44 : 0);
+  const dockContent = Math.round(compactDock ? rowH + 6 : (isTouch ? stickBase * stickScale : 0) + 14 + touchRow);
   document.documentElement.style.setProperty('--stick-size', stickBase + 'px');
   document.documentElement.style.setProperty('--dock-h', dockContent + 'px');
 
-  viewTop = HUD_SAFE + (isTouch ? (compactDock ? 52 : (H < 620 ? 64 : 96)) : 86);
+  viewTop = HUD_SAFE + (isTouch ? (compactDock ? 48 : (H < 620 ? 64 : 96)) : 86);
   viewBottom = isTouch
     ? Math.round(SAFE_BOTTOM + dockContent)
     : 84;

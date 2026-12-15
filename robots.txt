@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://ivan2626-eng.github.io/piroclasto/sitemap.xml

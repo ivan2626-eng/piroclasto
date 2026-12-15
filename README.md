@@ -1,8 +1,9 @@
 # PIROCLASTO — Cripta de Fuego · Edición móvil
 
-Shooter twin-stick de supervivencia para teléfonos, tabletas y PC.
+PIROCLASTO es un **juego shooter twin-stick gratis** de supervivencia para teléfonos, tabletas y PC.
 
 **Jugar online:** https://ivan2626-eng.github.io/piroclasto/
+**Juego directo:** https://ivan2626-eng.github.io/piroclasto/PIROCLASTO-MOVIL.html
 
 También puedes descargar `PIROCLASTO-MOVIL.html` y abrirlo sin internet: es un
 solo archivo HTML, sin instalación y sin dependencias.

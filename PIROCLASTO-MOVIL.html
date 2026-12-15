@@ -286,6 +286,21 @@
     font-size:10.5px; line-height:1.45; color:var(--muted); margin-top:3px;
   }
   html:not(.touch) .touch-setting{ display:none; }
+  html:not(.touch) #btn-big-land{ display:none; }
+  /* Pantalla grande en horizontal: compacta HUD/controles para dar más área de juego */
+  @media (max-height: 620px) and (orientation: landscape) {
+    html.touch.big-land .hud{ padding: 0 4px 0; gap: 5px; }
+    html.touch.big-land .stat .bar{ width: 60px; height: 6px; }
+    html.touch.big-land .stat.hp .bar{ width: 88px; }
+    html.touch.big-land .stat .label{ font-size: 8px; }
+    html.touch.big-land .stat .value{ font-size: 10px; }
+    html.touch.big-land .dock{ padding: 2px 6px calc(2px + var(--safe-bottom)); gap: 4px; }
+    html.touch.big-land .weapon-bar{ gap: 2px; }
+    html.touch.big-land .weapon-btn{ min-width: 44px; padding: 3px 3px; font-size: 8px; border-radius: 8px; }
+    html.touch.big-land .weapon-btn .ammo{ display:none; }
+    html.touch.big-land .touch-btn{ min-width: 44px; min-height: 38px; padding: 6px 6px; font-size: 10px; border-radius: 10px; }
+    html.touch.big-land #btn-touch-ult, html.touch.big-land #btn-touch-dash{ min-width: 52px; }
+  }
 
   .tbtn{
     pointer-events:auto; touch-action:none; border:1px solid rgba(255,180,110,.55);
@@ -508,6 +523,7 @@
     <button class="btn" id="btn-resume">Reanudar <span class="key">P</span></button>
     <button class="btn ghost" id="btn-restart">Reiniciar partida</button>
     <button class="btn ghost" id="btn-sound">Sonido: ON</button>
+    <button class="btn ghost" id="btn-big-land">Pantalla grande en horizontal: ON</button>
     <button class="btn ghost" id="btn-fullscreen">Pantalla completa</button>
     <button class="btn ghost" id="btn-menu-pause">Volver al menú</button>
   </div>
@@ -703,8 +719,9 @@ function resize() {
 
   /* en horizontal el dock se compacta a una sola fila: joysticks, botones y armas */
   const compactDock = isTouch && W > H && H <= 620 && W >= 480;
+  const bigLand = compactDock && bigLandscape;
   const stickBase = compactDock
-    ? clamp(58, Math.min(W * 0.18, H * 0.16), 96)
+    ? clamp(bigLand ? 48 : 58, Math.min(W * (bigLand ? 0.14 : 0.18), H * (bigLand ? 0.14 : 0.16)), bigLand ? 74 : 96)
     : clamp(isTouch && H < 560 ? 64 : 78, Math.min(W * 0.23, H * 0.17), 140);
   const stickScale = typeof stickPct === 'number' ? stickPct / 100 : 1;
   /* altura real de la fila de controles: misma fórmula que el CSS */
@@ -713,11 +730,11 @@ function resize() {
     ? (H < 560 ? barHeight : Math.max(barHeight, Math.round(clamp(W * 0.095, 46, 50))))
     : barHeight;
   const rowH = Math.max(stickBase * stickScale, touchRow, compactDock ? 44 : 0);
-  const dockContent = Math.round(compactDock ? rowH + 6 : (isTouch ? stickBase * stickScale : 0) + 14 + touchRow);
+  const dockContent = Math.round(compactDock ? rowH + (bigLand ? 2 : 6) : (isTouch ? stickBase * stickScale : 0) + 14 + touchRow);
   document.documentElement.style.setProperty('--stick-size', stickBase + 'px');
   document.documentElement.style.setProperty('--dock-h', dockContent + 'px');
 
-  viewTop = HUD_SAFE + (isTouch ? (compactDock ? 48 : (H < 620 ? 64 : 96)) : 86);
+  viewTop = HUD_SAFE + (isTouch ? (compactDock ? (bigLand ? 36 : 48) : (H < 620 ? 64 : 96)) : 86);
   viewBottom = isTouch
     ? Math.round(SAFE_BOTTOM + dockContent)
     : 84;
@@ -1313,6 +1330,25 @@ if (stickSlider) {
 }
 applyStickScale(stickPct, false);
 
+/* Pantalla de juego más grande en horizontal (se guarda en el dispositivo) */
+let bigLandscape = true;
+try {
+  const savedBig = localStorage.getItem('piroclasto-bigland');
+  if (savedBig !== null) bigLandscape = savedBig === '1';
+} catch (e) { /* ignorar */ }
+
+function applyBigLandscape(on, save) {
+  bigLandscape = !!on;
+  document.documentElement.classList.toggle('big-land', bigLandscape);
+  const btn = byId('btn-big-land');
+  if (btn) btn.textContent = 'Pantalla grande en horizontal: ' + (bigLandscape ? 'ON' : 'OFF');
+  if (save) {
+    try { localStorage.setItem('piroclasto-bigland', bigLandscape ? '1' : '0'); } catch (e) { /* ignorar */ }
+  }
+  resize();
+}
+applyBigLandscape(bigLandscape, false);
+
 function layoutTouchTopButtons() {
   if (!isTouch) return;
   const soundBtn = byId('btn-touch-sound');
@@ -1540,6 +1576,7 @@ bindBtn('btn-retry', () => startRun());
 bindBtn('btn-menu-dead', () => goMenu());
 bindBtn('btn-menu-clear', () => goMenu());
 bindBtn('btn-sound', toggleMute);
+bindBtn('btn-big-land', () => applyBigLandscape(!bigLandscape, true));
 bindBtn('btn-fullscreen', requestMobileFullscreen);
 
 updateBestLabels();

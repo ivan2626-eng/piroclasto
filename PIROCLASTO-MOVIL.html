@@ -905,6 +905,7 @@ function audioInit() {
     }
     if (AC && AC.state === 'suspended') AC.resume();
   } catch (e) { /* sin audio */ }
+  if (AC && !game.muted && MUSIC.mode === 'none' && game.state === 'menu') MUSIC.playMenu();
 }
 
 function getNoise() {
@@ -952,6 +953,161 @@ function noiseBurst(dur, vol, cutoff, delay = 0) {
   src.start(t0);
   src.stop(t0 + dur + 0.02);
 }
+
+/* Banda sonora procedural: animada y diferente en cada mazmorra */
+const MUSIC = {
+  timer: null,
+  step: 0,
+  level: 0,
+  mode: 'none', // menu | play | clear | dead
+  master: null,
+  themes: [
+    { name:'brasa',   bpm:118, root:110,  scale:[0,3,5,7,10],    lead:'sawtooth', bass:'square',   drum:0.18 },
+    { name:'cripta',  bpm:128, root:123,  scale:[0,2,3,7,10],    lead:'square',   bass:'sawtooth', drum:0.20 },
+    { name:'ceniza',  bpm:112, root:98,   scale:[0,3,5,6,10],    lead:'triangle', bass:'square',   drum:0.16 },
+    { name:'magma',   bpm:136, root:130,  scale:[0,2,5,7,9],     lead:'sawtooth', bass:'sawtooth', drum:0.22 },
+    { name:'abismo',  bpm:124, root:92,   scale:[0,3,5,7,8,10],  lead:'triangle', bass:'square',   drum:0.17 },
+    { name:'ritual',  bpm:140, root:146,  scale:[0,2,3,7,8],     lead:'square',   bass:'sawtooth', drum:0.24 },
+  ],
+  themeForLevel(L) {
+    const n = Math.max(1, L || 1);
+    const idx = (n - 1) % this.themes.length;
+    const t = this.themes[idx];
+    const lift = ((n - 1) % 3) * 0.5;
+    return {
+      ...t,
+      bpm: t.bpm + ((n - 1) % 4) * 2 + (n > 12 ? 4 : 0),
+      root: t.root * Math.pow(2, lift / 12),
+      boss: (n % 5 === 0),
+    };
+  },
+  stop() {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    this.mode = 'none';
+    if (this.master) { try { this.master.disconnect(); } catch(e) {} this.master = null; }
+  },
+  ensureMaster() {
+    if (!AC) return null;
+    if (this.master) return this.master;
+    const g = AC.createGain();
+    g.gain.value = 0.22;
+    g.connect(AC.destination);
+    this.master = g;
+    return g;
+  },
+  note(freq, dur, type, vol, when, detune) {
+    if (!AC || game.muted) return;
+    const m = this.ensureMaster(); if (!m) return;
+    const t0 = Math.max(AC.currentTime, when || AC.currentTime);
+    const o = AC.createOscillator();
+    const g = AC.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(Math.max(30, freq), t0);
+    if (detune) o.detune.setValueAtTime(detune, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(0.05, dur));
+    o.connect(g); g.connect(m);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  },
+  kick(when, vol) {
+    if (!AC || game.muted) return;
+    const m = this.ensureMaster(); if (!m) return;
+    const t0 = when || AC.currentTime;
+    const o = AC.createOscillator(); const g = AC.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(125, t0);
+    o.frequency.exponentialRampToValueAtTime(35, t0 + 0.12);
+    g.gain.setValueAtTime(vol || 0.18, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+    o.connect(g); g.connect(m); o.start(t0); o.stop(t0 + 0.2);
+  },
+  hat(when, vol) {
+    if (!AC || game.muted) return;
+    const buf = getNoise(); if (!buf) return;
+    const m = this.ensureMaster(); if (!m) return;
+    const t0 = when || AC.currentTime;
+    const src = AC.createBufferSource(); src.buffer = buf;
+    const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(6000, t0);
+    const g = AC.createGain(); g.gain.setValueAtTime(vol || 0.03, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.04);
+    src.connect(hp); hp.connect(g); g.connect(m); src.start(t0); src.stop(t0 + 0.05);
+  },
+  playMenu() { this.startFor(0, 'menu'); },
+  playForLevel(L) { this.startFor(L, 'play'); },
+  playClear() { this.startFor(this.level || 1, 'clear'); },
+  playDead() { this.startFor(this.level || 1, 'dead'); },
+  startFor(L, mode) {
+    if (!AC) return;
+    if (this.mode === mode && this.level === L && this.timer) return;
+    this.stop();
+    this.level = L;
+    this.mode = mode;
+    this.step = 0;
+    const theme = (mode === 'menu') ? { name:'menu', bpm:96, root:110, scale:[0,3,5,7,10], lead:'triangle', bass:'sine', drum:0.10, boss:false }
+      : (mode === 'clear') ? { name:'clear', bpm:132, root:165, scale:[0,4,7,11], lead:'triangle', bass:'triangle', drum:0.08, boss:false }
+      : (mode === 'dead') ? { name:'dead', bpm:70, root:73, scale:[0,3,6,10], lead:'sawtooth', bass:'sine', drum:0.05, boss:false }
+      : this.themeForLevel(L);
+    const stepDur = 60 / theme.bpm / 2; // corcheas
+    const scheduleAhead = 0.2;
+    let nextTime = AC.currentTime + 0.05;
+    const seqLen = (mode === 'clear' || mode === 'dead') ? 16 : 32;
+    const self = this;
+    const tick = () => {
+      if (!AC || self.mode !== mode) return;
+      if (game.muted) { nextTime = AC.currentTime + 0.05; return; }
+      while (nextTime < AC.currentTime + scheduleAhead) {
+        const s = self.step % seqLen;
+        const bar = Math.floor(self.step / seqLen);
+        const deg = theme.scale[(s + (bar % 2 ? 2 : 0)) % theme.scale.length];
+        const root = theme.root * (mode === 'menu' ? 1 : (theme.boss ? 0.5 : 1));
+        const freq = root * Math.pow(2, deg / 12);
+        if (s % 4 === 0) {
+          const bdeg = theme.scale[0];
+          const bf = (root / 2) * Math.pow(2, bdeg / 12) * (s === 8 ? 1.5 : 1);
+          self.note(bf, stepDur * 1.8, theme.bass, mode === 'dead' ? 0.05 : 0.085, nextTime, 0);
+        }
+        const melodyOn = (mode === 'clear') ? (s % 2 === 0) : (mode === 'dead') ? (s % 4 === 0) : (s % 2 === 0 || (theme.boss && s % 2 === 1));
+        if (melodyOn) {
+          const jump = (mode === 'play') ? ([0,2,1,2,0,3,1,2][s % 8]) : 0;
+          const mf = freq * Math.pow(2, jump / 12) * (mode === 'clear' ? 2 : 1);
+          const vol = mode === 'menu' ? 0.03 : (mode === 'dead' ? 0.025 : (theme.boss ? 0.05 : 0.04));
+          self.note(mf, stepDur * (mode === 'dead' ? 1.6 : 0.9), theme.lead, vol, nextTime, (s % 4 === 2) ? 6 : -4);
+        }
+        if (mode === 'play' && (s % 4 === 2)) {
+          const af = freq * 2;
+          self.note(af, stepDur * 0.7, 'sine', 0.018, nextTime + stepDur * 0.1, 0);
+        }
+        if (mode !== 'dead') {
+          if (s % 4 === 0) self.kick(nextTime, theme.boss ? 0.22 : theme.drum);
+          if (s % 2 === 0) self.hat(nextTime, s % 4 === 2 ? 0.035 : 0.02);
+          if (theme.boss && s % 8 === 4) self.kick(nextTime + stepDur * 0.1, 0.12);
+        } else {
+          if (s === 0) self.kick(nextTime, 0.12);
+        }
+        if (theme.boss && mode === 'play' && s % 8 === 0) {
+          self.note(root / 2, stepDur * 2.5, 'sawtooth', 0.05, nextTime, -8);
+        }
+        nextTime += stepDur;
+        self.step++;
+        if ((mode === 'clear' || mode === 'dead') && self.step >= seqLen) {
+          if (mode === 'clear') { if (self.step >= seqLen * 2) { self.stop(); return; } }
+          else { self.stop(); return; }
+        }
+      }
+    };
+    this.timer = setInterval(tick, 50);
+    tick();
+  },
+  sync() {
+    if (!AC) return;
+    if (game.muted) return;
+    if (game.state === 'playing') this.playForLevel(game.level || 1);
+    else if (game.state === 'menu') this.playMenu();
+    else if (game.state === 'clear') this.playClear();
+    else if (game.state === 'dead') this.playDead();
+    else if (game.state === 'paused') { /* keep current music running softly? stop to pause */ }
+  }
+};
 
 const sfx = {
   shoot(id) {
@@ -1126,6 +1282,7 @@ function startLevel(n) {
     const sub = bossLevel ? 'Un archidemonio custodia la salida' : 'Encuentra ' + keys.length + ' llaves y abre la salida';
     setBanner('NIVEL ' + n, (n === 1 ? cls.name + ' · ' : '') + sub, 3.6);
   }
+  if (AC && !game.muted) MUSIC.playForLevel(n);
 }
 
 function goMenu() {
@@ -1136,6 +1293,8 @@ function goMenu() {
   updateBestLabels();
   player = null;
   run = null;
+  MUSIC.stop();
+  if (AC && !game.muted) MUSIC.playMenu();
 }
 
 function togglePause() {
@@ -1145,10 +1304,12 @@ function togglePause() {
     const cls = CLASSES[game.classId] || CLASSES.tanke;
     byId('pause-info').textContent = cls.name + ' · Nivel ' + game.level + ' · ' + fmt(game.score) + ' puntos';
     showScreen('screen-pause');
+    MUSIC.stop();
   } else if (game.state === 'paused') {
     game.state = 'playing';
     showScreen(null);
     lastT = 0;
+    if (AC && !game.muted) MUSIC.playForLevel(game.level || 1);
   }
 }
 
@@ -1284,7 +1445,8 @@ function resetTouch() {
 
 function toggleMute() {
   game.muted = !game.muted;
-  if (!game.muted) { audioInit(); sfx.click(); }
+  if (!game.muted) { audioInit(); sfx.click(); MUSIC.sync(); }
+  else { MUSIC.stop(); }
   updateSoundLabel();
 }
 
@@ -2317,6 +2479,7 @@ function completeLevel() {
   saveBest();
   input.down = false;
   sfx.levelup();
+  if (AC && !game.muted) MUSIC.playClear();
   byId('clear-level').textContent = game.level;
   byId('clear-bonus').textContent = '+' + fmt(bonus);
   byId('clear-score').textContent = fmt(game.score);
@@ -2334,6 +2497,7 @@ function die() {
   input.down = false;
   saveBest();
   sfx.death();
+  if (AC && !game.muted) MUSIC.playDead();
   const mage = game.classId === 'mage';
   explosion(player.x, player.y, 1.7, mage ? {
     core: '#f6ebff', fire: '#c792ff', hot: '#6a2ec9',

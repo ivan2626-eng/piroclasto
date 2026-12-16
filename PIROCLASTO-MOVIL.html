@@ -793,17 +793,17 @@ const THEMES = [
 ];
 
 const TANKE_WEAPONS = [
-  { id: 'pistol', name: 'Pistola', short: 'PST', dmg: 15, rate: 0.24, speed: 1280, spread: 0.016, pellets: 1, life: 1.1, color: '#8df6ff', size: 4, kick: 70, sfx: 'pistol', pierce: 0, infinite: true },
-  { id: 'smg', name: 'Metralleta', short: 'MTL', dmg: 8, rate: 0.065, speed: 1380, spread: 0.07, pellets: 1, life: 0.9, color: '#ffe066', size: 3, kick: 34, sfx: 'smg', pierce: 0, startAmmo: 260, maxAmmo: 420 },
-  { id: 'shotgun', name: 'Escopeta', short: 'ESC', dmg: 11, rate: 0.7, speed: 1180, spread: 0.24, pellets: 8, life: 0.42, color: '#ffa94d', size: 5, kick: 250, sfx: 'shotgun', pierce: 0, startAmmo: 40, maxAmmo: 80 },
-  { id: 'rifle', name: 'Rifle plasma', short: 'RIF', dmg: 46, rate: 0.42, speed: 1800, spread: 0.006, pellets: 1, life: 1.05, color: '#c792ff', size: 6, kick: 150, sfx: 'rifle', pierce: 2, startAmmo: 60, maxAmmo: 130 },
+  { id: 'pistol', name: 'Pistola', short: 'PST', dmg: 15, rate: 0.24, speed: 1280, spread: 0.016, pellets: 1, life: 1.1, color: '#8df6ff', size: 7, kick: 70, sfx: 'pistol', pierce: 0, infinite: true },
+  { id: 'smg', name: 'Metralleta', short: 'MTL', dmg: 8, rate: 0.065, speed: 1380, spread: 0.07, pellets: 1, life: 0.9, color: '#ffe066', size: 5.5, kick: 34, sfx: 'smg', pierce: 0, startAmmo: 260, maxAmmo: 420 },
+  { id: 'shotgun', name: 'Escopeta', short: 'ESC', dmg: 11, rate: 0.7, speed: 1180, spread: 0.24, pellets: 8, life: 0.42, color: '#ffa94d', size: 7.5, kick: 250, sfx: 'shotgun', pierce: 0, startAmmo: 40, maxAmmo: 80 },
+  { id: 'rifle', name: 'Rifle plasma', short: 'RIF', dmg: 46, rate: 0.42, speed: 1800, spread: 0.006, pellets: 1, life: 1.05, color: '#c792ff', size: 9.5, kick: 150, sfx: 'rifle', pierce: 2, startAmmo: 60, maxAmmo: 130 },
 ];
 
 const MAGE_WEAPONS = [
-  { id: 'fire', name: 'Fuego', short: 'FUE', dmg: 36, rate: 0.58, speed: 960, spread: 0.02, pellets: 1, life: 1.15, color: '#ff8a3d', size: 8, kick: 130, sfx: 'fire', pierce: 0, infinite: true, splash: 66, splashDmg: 0.55 },
-  { id: 'earth', name: 'Tierra', short: 'TIE', dmg: 64, rate: 1.02, speed: 1080, spread: 0.012, pellets: 1, life: 1.3, color: '#d8a95e', size: 10, kick: 230, sfx: 'earth', pierce: 1, infinite: true, splash: 48, splashDmg: 0.45 },
-  { id: 'ice', name: 'Hielo', short: 'HIE', dmg: 21, rate: 0.33, speed: 1300, spread: 0.024, pellets: 1, life: 1.0, color: '#9fe8ff', size: 6, kick: 62, sfx: 'ice', pierce: 0, infinite: true, slow: 1.8 },
-  { id: 'wind', name: 'Viento', short: 'VIE', dmg: 11, rate: 0.115, speed: 1680, spread: 0.055, pellets: 1, life: 0.74, color: '#8dffd6', size: 4, kick: 28, sfx: 'wind', pierce: 1, infinite: true },
+  { id: 'fire', name: 'Fuego', short: 'FUE', dmg: 36, rate: 0.58, speed: 960, spread: 0.02, pellets: 1, life: 1.15, color: '#ff8a3d', size: 12, kick: 130, sfx: 'fire', pierce: 0, infinite: true, splash: 66, splashDmg: 0.55 },
+  { id: 'earth', name: 'Tierra', short: 'TIE', dmg: 64, rate: 1.02, speed: 1080, spread: 0.012, pellets: 1, life: 1.3, color: '#d8a95e', size: 14, kick: 230, sfx: 'earth', pierce: 1, infinite: true, splash: 48, splashDmg: 0.45 },
+  { id: 'ice', name: 'Hielo', short: 'HIE', dmg: 21, rate: 0.33, speed: 1300, spread: 0.024, pellets: 1, life: 1.0, color: '#9fe8ff', size: 10, kick: 62, sfx: 'ice', pierce: 0, infinite: true, slow: 1.8 },
+  { id: 'wind', name: 'Viento', short: 'VIE', dmg: 11, rate: 0.115, speed: 1680, spread: 0.055, pellets: 1, life: 0.74, color: '#8dffd6', size: 8, kick: 28, sfx: 'wind', pierce: 1, infinite: true },
 ];
 
 const CLASSES = {
@@ -2238,6 +2238,56 @@ function impactFx(x, y, color, scale = 1, dir = null) {
 }
 
 /* explosión completa: fogonazo, bolas de fuego, chispas, escombros, humo y ondas */
+/* explosión de impacto por arma (al golpear enemigo): cada una se siente distinta */
+function weaponImpactFx(b, x, y, dir) {
+  const id = b.wep || 'pistol';
+  const big = !!b.ult;
+  if (id === 'pistol') {
+    explosion(x, y, 0.42, { core:'#eaffff', fire:'#8df6ff', hot:'#3fd8ff', smoke:'#13262b', ring:'rgba(141,246,255,0.9)' });
+    sparkBurst(x, y, 10, '#8df6ff', 320, 0.28, 1.8, dir, 2.4);
+    addShockwave(x, y, 22, 'rgba(141,246,255,0.75)', 0.2, 2.2);
+  } else if (id === 'smg') {
+    explosion(x, y, 0.34, { core:'#fff8cc', fire:'#ffe066', hot:'#ffb300', smoke:'#2a2412', ring:'rgba(255,224,102,0.9)' });
+    sparkBurst(x, y, 8, '#ffe066', 360, 0.22, 1.6, dir, 2.6);
+    debrisBurst(x, y, 3, '#6a5a2a', 150, 0.35, 1.6);
+  } else if (id === 'shotgun') {
+    explosion(x, y, 0.58, { core:'#fff1d0', fire:'#ffa94d', hot:'#ff5a1a', smoke:'#2f2118', ring:'rgba(255,169,77,0.92)' });
+    sparkBurst(x, y, 14, '#ffcc7a', 360, 0.34, 2.1, dir, 2.8);
+    debrisBurst(x, y, 5, '#5a3a28', 210, 0.5, 2.4);
+    addShockwave(x, y, 34, 'rgba(255,160,80,0.75)', 0.26, 3);
+  } else if (id === 'rifle') {
+    explosion(x, y, 0.72, { core:'#f5e6ff', fire:'#c792ff', hot:'#7a3cff', smoke:'#1f1630', ring:'rgba(199,146,255,0.95)' });
+    sparkBurst(x, y, 16, '#e7d0ff', 420, 0.36, 2.2, dir, 2.2);
+    sparkBurst(x, y, 8, '#ffffff', 260, 0.2, 1.4);
+    addShockwave(x, y, 42, 'rgba(199,146,255,0.9)', 0.3, 3.4);
+    addShockwave(x, y, 26, 'rgba(255,255,255,0.65)', 0.2, 2, 0.04);
+  } else if (id === 'fire') {
+    explosion(x, y, big ? 0.9 : 0.7, { core:'#fff3c4', fire:'#ff8a3d', hot:'#ff2f10', smoke:'#2c1a18', ring:'rgba(255,140,60,0.95)' });
+    sparkBurst(x, y, 14, '#ffb36a', 320, 0.42, 2.2);
+    smokePuff(x, y, 3, 'rgba(70,35,25,0.55)');
+    addShockwave(x, y, 44, 'rgba(255,120,50,0.8)', 0.32, 3.2);
+  } else if (id === 'earth') {
+    explosion(x, y, big ? 0.85 : 0.62, { core:'#ffe8b0', fire:'#d8a95e', hot:'#a86a2a', smoke:'#2a2118', ring:'rgba(216,169,94,0.92)' });
+    debrisBurst(x, y, 12, '#8b623f', 320, 0.75, 4.2);
+    debrisBurst(x, y, 6, '#5e432c', 220, 0.9, 3.2);
+    sparkBurst(x, y, 8, '#ffd27a', 240, 0.28, 1.8);
+    addShockwave(x, y, 38, 'rgba(216,169,94,0.75)', 0.3, 3.2);
+  } else if (id === 'ice') {
+    explosion(x, y, big ? 0.75 : 0.56, { core:'#f2fdff', fire:'#9fe8ff', hot:'#5cc8ff', smoke:'#16242c', ring:'rgba(159,232,255,0.95)' });
+    sparkBurst(x, y, 16, '#dff8ff', 360, 0.38, 2.0);
+    sparkBurst(x, y, 8, '#9fe8ff', 220, 0.45, 2.6);
+    addShockwave(x, y, 36, 'rgba(159,232,255,0.9)', 0.3, 2.8);
+    smokePuff(x, y, 2, 'rgba(180,230,255,0.35)');
+  } else if (id === 'wind') {
+    explosion(x, y, big ? 0.65 : 0.46, { core:'#ecfff8', fire:'#8dffd6', hot:'#35d9a8', smoke:'#142824', ring:'rgba(141,255,214,0.9)' });
+    sparkBurst(x, y, 14, '#b8ffe8', 460, 0.24, 1.8, dir, 2.8);
+    addShockwave(x, y, 34, 'rgba(141,255,214,0.85)', 0.24, 2.4);
+    addShockwave(x, y, 20, 'rgba(220,255,245,0.6)', 0.18, 1.6, 0.03);
+  } else {
+    impactFx(x, y, b.color || '#ffd166', 1.2, dir);
+  }
+  if (particles.length > 1100) particles.splice(0, particles.length - 1100);
+}
 function explosion(x, y, scale = 1, palette = null) {
   const pal = palette || {
     core: '#fff6d0', fire: '#ffb347', hot: '#ff6a2a',
@@ -2807,22 +2857,15 @@ function updateBullets(dt) {
       b.dead = true;
       if (b.ult) { detonateUltimate(b); continue; }
       const dir = Math.atan2(-b.vy, -b.vx);
+      weaponImpactFx(b, b.x, b.y, dir);
       if (magical) {
-        spellBurstFx(b, b.x, b.y, dir);
         spellSplash(b, b.x, b.y, null);
         if (b.wep === 'fire') sfx.explosion();
         else if (b.wep === 'earth') sfx.impact();
       } else {
-        impactFx(b.x, b.y, b.color, b.wep === 'rifle' ? 1.5 : b.wep === 'shotgun' ? 0.75 : 1, dir);
-        if (b.wep === 'rifle') {
-          addShockwave(b.x, b.y, 30, 'rgba(199,146,255,0.78)', 0.3, 3);
-          sparkBurst(b.x, b.y, 6, '#e7d0ff', 290, 0.35, 1.7, dir, 1.8);
-          sfx.plasma();
-        } else if (b.wep !== 'shotgun') {
-          sfx.impact();
-        }
-      }
-      continue;
+        if (b.wep === 'rifle') sfx.plasma();
+        else if (b.wep !== 'shotgun') sfx.impact();
+      }      continue;
     }
     if (!b.hitSet) b.hitSet = new Set();
     for (const e of enemies) {
@@ -2840,17 +2883,8 @@ function updateBullets(dt) {
       if (b.slow) e.slowT = Math.max(e.slowT || 0, b.slow);
       e.hitT = 0.13;
       const dir = Math.atan2(b.vy, b.vx);
-      if (magical) {
-        spellBurstFx(b, b.x, b.y, dir);
-        spellSplash(b, b.x, b.y, e);
-      } else {
-        impactFx(b.x, b.y, b.wep === 'rifle' ? '#e2c4ff' : '#ffd166', b.wep === 'rifle' ? 1.4 : 1, dir);
-        if (b.wep === 'shotgun') sparkBurst(b.x, b.y, 5, '#ffb347', 240, 0.3, 1.9);
-        if (b.wep === 'rifle') {
-          addShockwave(b.x, b.y, 34, 'rgba(199,146,255,0.8)', 0.32, 3);
-          burst(b.x, b.y, 8, '#c792ff', 210, 0.4, 3);
-        }
-      }
+      weaponImpactFx(b, b.x, b.y, dir);
+      if (magical) spellSplash(b, b.x, b.y, e);
       sfx.hit();
       if (e.hp <= 0) killEnemy(e);
       else if (b.pierce > 0) b.pierce--;

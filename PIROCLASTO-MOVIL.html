@@ -764,28 +764,31 @@ document.addEventListener('webkitfullscreenchange', () => { setTimeout(resize, 1
    ============================================================ */
 const THEMES = [
   {
-    floor: '#0d0910', grid: 'rgba(255,120,60,0.045)',
-    mortar: '#080507',
-    stone1: '#2b1e22', stone2: '#38262b', stone3: '#1e1519', stone4: '#432e34',
-    wall: '#2b202c', wallDark: '#150f18', wallEdge: '#4a3550', top: '#5a3f58',
-    wallLight: '#3e2c3f', wallBrick: '#332533', wallMortar: '#120c14',
-    glow: '#ff6a2a',
+    // Brasa: suelo cálido oscuro / muros de piedra pizarra fría (alto contraste)
+    floor: '#1a120d', grid: 'rgba(255,150,90,0.04)',
+    mortar: '#120c09',
+    stone1: '#2a1d16', stone2: '#34241b', stone3: '#1f1511', stone4: '#3a2820',
+    wall: '#6a707c', wallDark: '#3a4048', wallEdge: '#b4bfcc', top: '#c6d0dc',
+    wallLight: '#8a929e', wallBrick: '#5e6672', wallMortar: '#2c323a',
+    glow: '#ff7a3a',
   },
   {
-    floor: '#0b0710', grid: 'rgba(255,60,110,0.045)',
-    mortar: '#070408',
-    stone1: '#2c1825', stone2: '#392131', stone3: '#1f1019', stone4: '#46283c',
-    wall: '#301c2e', wallDark: '#170d16', wallEdge: '#533055', top: '#62375c',
-    wallLight: '#432743', wallBrick: '#382036', wallMortar: '#140a14',
-    glow: '#ff4d6d',
+    // Cripta: suelo vino oscuro / muros de piedra arena verdosa
+    floor: '#160d14', grid: 'rgba(255,120,150,0.035)',
+    mortar: '#10090e',
+    stone1: '#2a1824', stone2: '#35202d', stone3: '#20121b', stone4: '#3d2534',
+    wall: '#6e7468', wallDark: '#3d423a', wallEdge: '#b8c0ae', top: '#c8d0be',
+    wallLight: '#8e9686', wallBrick: '#62685c', wallMortar: '#2e332c',
+    glow: '#ff6a7a',
   },
   {
-    floor: '#090a11', grid: 'rgba(140,110,255,0.045)',
-    mortar: '#06060b',
-    stone1: '#201d30', stone2: '#2d2a43', stone3: '#171524', stone4: '#3a3559',
-    wall: '#262239', wallDark: '#111020', wallEdge: '#453f68', top: '#544b7d',
-    wallLight: '#393356', wallBrick: '#2e2a47', wallMortar: '#0f0d1a',
-    glow: '#9d7bff',
+    // Abismo: suelo índigo oscuro / muros de piedra caliza cálida
+    floor: '#0f1018', grid: 'rgba(160,140,255,0.035)',
+    mortar: '#090a10',
+    stone1: '#1d2030', stone2: '#272b3d', stone3: '#161926', stone4: '#303552',
+    wall: '#7a7062', wallDark: '#454038', wallEdge: '#d0c4ae', top: '#ddd2be',
+    wallLight: '#9a9082', wallBrick: '#6c6458', wallMortar: '#34302a',
+    glow: '#b89aff',
   },
 ];
 
@@ -1851,24 +1854,139 @@ function generateLevel(n) {
   world.walls.push({ x: world.w - T, y: -60, w: T + 60, h: doorY + 60 });
   world.walls.push({ x: world.w - T, y: doorY + doorH, w: T + 60, h: world.h - doorY - doorH + 60 });
 
-  /* obstáculos interiores */
-  const obstacleTarget = Math.min(24, 9 + Math.floor(L * 1.5));
+  /* obstaculos interiores: formas y distribuciones variadas por mazmorra */
+  const canPlaceRects = (rects, gap) => {
+    const g = gap == null ? 72 : gap;
+    for (const r of rects) {
+      if (r.x < 130 || r.y < 130 || r.x + r.w > world.w - 130 || r.y + r.h > world.h - 130) return false;
+      if (circleRect(spawn.x, spawn.y, 320, r)) return false;
+      if (rectsOverlap(expandRect(r, 200), { x: door.x - 90, y: door.y - 70, w: door.w + 180, h: door.h + 140 })) return false;
+      if (world.walls.some((w) => rectsOverlap(expandRect(r, g), w))) return false;
+    }
+    return true;
+  };
+  const placeRects = (rects, gap) => {
+    if (!canPlaceRects(rects, gap)) return false;
+    for (const r of rects) world.walls.push({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) });
+    return true;
+  };
+
+  const makeShape = (kind, cx, cy) => {
+    const t = 52 + Math.floor(rand(0, 22));
+    const s = 120 + Math.floor(rand(0, 120));
+    const s2 = 90 + Math.floor(rand(0, 100));
+    switch (kind) {
+      case 'hbar': return [{ x: cx - s, y: cy - t/2, w: s * 2, h: t }];
+      case 'vbar': return [{ x: cx - t/2, y: cy - s, w: t, h: s * 2 }];
+      case 'pillar': return [{ x: cx - t/2, y: cy - t/2, w: t, h: t }];
+      case 'L': return [
+        { x: cx - t/2, y: cy - s, w: t, h: s + t/2 },
+        { x: cx - t/2, y: cy - t/2, w: s2 + t/2, h: t },
+      ];
+      case 'J': return [
+        { x: cx - t/2, y: cy - s, w: t, h: s + t/2 },
+        { x: cx - s2, y: cy - t/2, w: s2 + t/2, h: t },
+      ];
+      case 'T': return [
+        { x: cx - s, y: cy - t/2, w: s * 2, h: t },
+        { x: cx - t/2, y: cy - t/2, w: t, h: s2 + t/2 },
+      ];
+      case 'U': return [
+        { x: cx - s2, y: cy - s/2, w: t, h: s },
+        { x: cx + s2 - t, y: cy - s/2, w: t, h: s },
+        { x: cx - s2, y: cy + s/2 - t, w: s2 * 2, h: t },
+      ];
+      case 'cross': return [
+        { x: cx - s, y: cy - t/2, w: s * 2, h: t },
+        { x: cx - t/2, y: cy - s2, w: t, h: s2 * 2 },
+      ];
+      case 'zig': return [
+        { x: cx - s, y: cy - t/2, w: s, h: t },
+        { x: cx - t/2, y: cy - t/2, w: t, h: s2 },
+        { x: cx - t/2, y: cy + s2 - t/2, w: s, h: t },
+      ];
+      case 'pillars2': return [
+        { x: cx - s2 - t/2, y: cy - t/2, w: t, h: t },
+        { x: cx + s2 - t/2, y: cy - t/2, w: t, h: t },
+      ];
+      case 'room': {
+        const rw = 180 + Math.floor(rand(0, 120));
+        const rh = 140 + Math.floor(rand(0, 90));
+        const gap = 90;
+        const side = pick(['top','bottom','left','right']);
+        const parts = [];
+        if (side === 'top') {
+          const gx = cx - gap/2 + rand(-20,20);
+          parts.push({ x: cx-rw, y: cy-rh, w: Math.max(30, gx-(cx-rw)), h: t });
+          parts.push({ x: gx+gap, y: cy-rh, w: Math.max(30, (cx+rw)-(gx+gap)), h: t });
+        } else parts.push({ x: cx-rw, y: cy-rh, w: rw*2, h: t });
+        if (side === 'bottom') {
+          const gx = cx - gap/2 + rand(-20,20);
+          parts.push({ x: cx-rw, y: cy+rh-t, w: Math.max(30, gx-(cx-rw)), h: t });
+          parts.push({ x: gx+gap, y: cy+rh-t, w: Math.max(30, (cx+rw)-(gx+gap)), h: t });
+        } else parts.push({ x: cx-rw, y: cy+rh-t, w: rw*2, h: t });
+        if (side === 'left') {
+          const gy = cy - gap/2 + rand(-15,15);
+          parts.push({ x: cx-rw, y: cy-rh, w: t, h: Math.max(30, gy-(cy-rh)) });
+          parts.push({ x: cx-rw, y: gy+gap, w: t, h: Math.max(30, (cy+rh)-(gy+gap)) });
+        } else parts.push({ x: cx-rw, y: cy-rh, w: t, h: rh*2 });
+        if (side === 'right') {
+          const gy = cy - gap/2 + rand(-15,15);
+          parts.push({ x: cx+rw-t, y: cy-rh, w: t, h: Math.max(30, gy-(cy-rh)) });
+          parts.push({ x: cx+rw-t, y: gy+gap, w: t, h: Math.max(30, (cy+rh)-(gy+gap)) });
+        } else parts.push({ x: cx+rw-t, y: cy-rh, w: t, h: rh*2 });
+        return parts;
+      }
+      default: return [{ x: cx - s/2, y: cy - s2/2, w: s, h: s2 }];
+    }
+  };
+
+  const layout = (L % 4);
+  const shapes = ['L','J','T','U','cross','zig','hbar','vbar','pillar','pillars2','room'];
   let placed = 0;
+  const structureTarget = Math.min(14, 5 + Math.floor(L * 0.8));
+
+  const anchors = [];
+  if (layout === 0) {
+    for (let i = 0; i < 3; i++) anchors.push({ x: world.w * (0.3 + i*0.2), y: world.h * (0.3 + (i%2)*0.35) });
+  } else if (layout === 1) {
+    for (let gx = 0; gx < 3; gx++) for (let gy = 0; gy < 2; gy++) anchors.push({ x: world.w*(0.28 + gx*0.2), y: world.h*(0.32 + gy*0.36) });
+  } else if (layout === 2) {
+    for (let i = 0; i < 5; i++) anchors.push({ x: world.w*(0.2 + i*0.15), y: world.h*(0.25 + ((i%2)?0.45:0.1)) });
+  } else {
+    anchors.push({ x: world.w*0.35, y: world.h*0.5 });
+    anchors.push({ x: world.w*0.55, y: world.h*0.32 });
+    anchors.push({ x: world.w*0.55, y: world.h*0.68 });
+    anchors.push({ x: world.w*0.75, y: world.h*0.5 });
+  }
+
+  for (const a of anchors) {
+    const kind = pick(shapes);
+    const rects = makeShape(kind, a.x + rand(-70,70), a.y + rand(-60,60));
+    if (placeRects(rects, 76)) placed++;
+  }
+
   let tries = 0;
-  while (placed < obstacleTarget && tries < 260) {
+  while (placed < structureTarget && tries < 420) {
     tries++;
-    const bw = rand(110, 300);
-    const bh = rand(90, 240);
+    const kind = pick(shapes);
+    const cx = rand(220, world.w - 220);
+    const cy = rand(200, world.h - 200);
+    const rects = makeShape(kind, cx, cy);
+    if (placeRects(rects, 70)) placed++;
+  }
+
+  const extraTarget = Math.min(10, 3 + Math.floor(L * 0.5));
+  let extra = 0; tries = 0;
+  while (extra < extraTarget && tries < 220) {
+    tries++;
+    const bw = rand(90, 210);
+    const bh = rand(80, 180);
     const bx = rand(150, world.w - 150 - bw);
     const by = rand(150, world.h - 150 - bh);
     const r = { x: bx, y: by, w: bw, h: bh };
-    if (circleRect(spawn.x, spawn.y, 300, r)) continue;
-    if (rectsOverlap(expandRect(r, 190), { x: door.x - 80, y: door.y - 60, w: door.w + 160, h: door.h + 120 })) continue;
-    if (world.walls.some((w) => rectsOverlap(expandRect(r, 62), w))) continue;
-    world.walls.push(r);
-    placed++;
+    if (canPlaceRects([r], 68)) { placeRects([r], 68); extra++; }
   }
-
   /* decoración estática */
   for (let i = 0; i < 220; i++) {
     const x = rand(T + 20, world.w - T - 20);
@@ -3571,14 +3689,15 @@ function drawWalls() {
       ctx.restore();
     }
 
-    /* biseles */
-    ctx.fillStyle = 'rgba(255,240,225,0.10)';
-    ctx.fillRect(w.x + 1, w.y + 1, w.w - 2, 2);
-    ctx.fillStyle = alphaHex(th.top, 0.32);
-    ctx.fillRect(w.x + 1, w.y + 3, w.w - 2, 1);
-    ctx.fillStyle = 'rgba(255,255,255,0.045)';
-    ctx.fillRect(w.x + 1, w.y + 4, 2, w.h - 8);
-
+    /* biseles (borde superior claro para separar muro/suelo) */
+    ctx.fillStyle = alphaHex(th.top, 0.72);
+    ctx.fillRect(w.x + 1, w.y + 1, w.w - 2, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(w.x + 2, w.y + 1, w.w - 4, 1);
+    ctx.fillStyle = alphaHex(th.top, 0.28);
+    ctx.fillRect(w.x + 1, w.y + 4, w.w - 2, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(w.x + 1, w.y + 5, 2, w.h - 10);
     /* base y lado derecho en sombra */
     ctx.fillStyle = w._grad.bg;
     ctx.fillRect(w.x, w.y + w.h - 16, w.w, 16);

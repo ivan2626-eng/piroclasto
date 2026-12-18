@@ -832,6 +832,58 @@ const ULTIMATES = {
 };
 function classUltimate(id) { return ULTIMATES[id] || ULTIMATES.tanke; }
 
+/* Objetos de mejora (cada 2 niveles aparece 1, segun la clase) */
+const UPGRADE_POOLS = {
+  tanke: [
+    { id: 't_hp',   name: 'Blindaje +20',      short: 'HP+',  color: '#5ef08a', desc: '+20 vida maxima y cura 20' },
+    { id: 't_dmg',  name: 'Municion Potente',  short: 'DMG',  color: '#ffb347', desc: '+12% dano de disparo' },
+    { id: 't_rate', name: 'Gatillo Rapido',    short: 'RATE', color: '#8df6ff', desc: '+10% cadencia de disparo' },
+    { id: 't_spd',  name: 'Botas Tacticas',    short: 'SPD',  color: '#7df9ff', desc: '+8% velocidad de movimiento' },
+    { id: 't_dash', name: 'Motor de Esquiva',  short: 'DASH', color: '#ffd166', desc: '-18% recarga de esquiva' },
+  ],
+  mage: [
+    { id: 'm_hp',   name: 'Cristal Vital +20', short: 'HP+',  color: '#5ef08a', desc: '+20 vida maxima y cura 20' },
+    { id: 'm_dmg',  name: 'Foco Arcano',       short: 'DMG',  color: '#ff8ad8', desc: '+12% dano magico' },
+    { id: 'm_rate', name: 'Runa de Celeridad', short: 'RATE', color: '#8dffd6', desc: '+10% cadencia de hechizos' },
+    { id: 'm_spd',  name: 'Paso Espectral',    short: 'SPD',  color: '#c792ff', desc: '+8% velocidad de movimiento' },
+    { id: 'm_ult',  name: 'Nucleo Mistico',    short: 'ULT',  color: '#ff4df0', desc: '-15% recarga de definitiva' },
+  ],
+};
+
+function getUpgradePool(classId) { return UPGRADE_POOLS[classId] || UPGRADE_POOLS.tanke; }
+function pickUpgrade(classId, owned) {
+  const pool = getUpgradePool(classId).filter(u => !owned.includes(u.id));
+  const src = pool.length ? pool : getUpgradePool(classId);
+  return src[Math.floor(Math.random() * src.length)];
+}
+function applyUpgrade(pick) {
+  if (!player || !run || !pick) return;
+  run.upgrades = run.upgrades || [];
+  run.upgrades.push(pick.id);
+  run.upgCounts = run.upgCounts || {};
+  run.upgCounts[pick.id] = (run.upgCounts[pick.id] || 0) + 1;
+
+  if (pick.id === 't_hp' || pick.id === 'm_hp') {
+    player.maxHp += 20;
+    player.hp = Math.min(player.maxHp, player.hp + 20);
+  } else if (pick.id === 't_dmg' || pick.id === 'm_dmg') {
+    player.dmgMult = (player.dmgMult || 1) * 1.12;
+  } else if (pick.id === 't_rate' || pick.id === 'm_rate') {
+    player.fireRateMult = (player.fireRateMult || 1) * 0.9; /* menor = dispara mas rapido */
+  } else if (pick.id === 't_spd' || pick.id === 'm_spd') {
+    player.speed = Math.round(player.speed * 1.08);
+  } else if (pick.id === 't_dash') {
+    player.dashCdMult = (player.dashCdMult || 1) * 0.82;
+  } else if (pick.id === 'm_ult') {
+    player.ultCdMult = (player.ultCdMult || 1) * 0.85;
+  }
+  addFloat(player.x, player.y - 42, pick.name.toUpperCase(), pick.color);
+  setBanner('MEJORA OBTENIDA', pick.name + ' - ' + pick.desc, 2.8);
+  sfx.pickup();
+  burst(player.x, player.y, 18, pick.color, 210, 0.55, 3.6);
+  burst(player.x, player.y, 10, '#ffffff', 140, 0.35, 2.2);
+}
+
 let selectedClass = 'tanke';
 try {
   const savedClass = localStorage.getItem('piroclasto-class');
@@ -1247,6 +1299,8 @@ function startRun() {
     weapon: 0,
     kills: 0,
     classId: cls.id,
+    upgrades: [],
+    upgCounts: {},
   };
   for (const w of WEAPONS) {
     run.ammo[w.id] = 0;
@@ -1279,14 +1333,24 @@ function startLevel(n) {
   door.open = false;
   const bossLevel = n % 5 === 0;
   const cls = CLASSES[game.classId] || CLASSES.tanke;
+  /* cada 2 niveles el jugador obtiene 1 objeto de mejora segun su clase */
+  let upgradeMsg = '';
+  if (run && n > 1 && n % 2 === 0) {
+    const up = pickUpgrade(cls.id, run.upgrades || []);
+    applyUpgrade(up);
+    upgradeMsg = ' | MEJORA: ' + up.name;
+  }
+
   if (isTouch && n === 1) {
     const aimTip = cls.id === 'mage' ? 'derecho: apuntar y lanzar hechizos' : 'derecho: apuntar y disparar';
-    setBanner('NIVEL 1', cls.name + ' · Joystick izquierdo: moverte · ' + aimTip, 4.8);
+    setBanner('NIVEL 1', cls.name + ' - Joystick izquierdo: moverte - ' + aimTip, 4.8);
+  } else if (upgradeMsg) {
+    const sub = (bossLevel ? 'Jefe: archidemonio' : 'Encuentra ' + keys.length + ' llaves') + upgradeMsg;
+    setBanner('NIVEL ' + n, sub, 4.2);
   } else {
     const sub = bossLevel ? 'Un archidemonio custodia la salida' : 'Encuentra ' + keys.length + ' llaves y abre la salida';
-    setBanner('NIVEL ' + n, (n === 1 ? cls.name + ' · ' : '') + sub, 3.6);
-  }
-  if (AC && !game.muted) MUSIC.playForLevel(n);
+    setBanner('NIVEL ' + n, (n === 1 ? cls.name + ' - ' : '') + sub, 3.6);
+  }  if (AC && !game.muted) MUSIC.playForLevel(n);
 }
 
 function goMenu() {
@@ -2338,7 +2402,8 @@ function tryShoot() {
     selectWeapon(0);
     return;
   }
-  player.fireT = wp.rate;
+  const rateMult = player.fireRateMult || 1;
+  player.fireT = wp.rate * rateMult;
   let aim = player.aim;
   if (isTouch && input.aimActive) aim = mobileAimAssist(aim);
   const px = player.x + Math.cos(aim) * 20;
@@ -2356,7 +2421,7 @@ function tryShoot() {
       x: px, y: py,
       vx: Math.cos(ang) * spd,
       vy: Math.sin(ang) * spd,
-      dmg: wp.dmg,
+      dmg: wp.dmg * (player.dmgMult || 1),
       life: wp.life,
       color: wp.color,
       r: wp.size * (wp.id === 'shotgun' ? rand(0.85, 1.12) : 1),
@@ -2429,7 +2494,7 @@ function dash() {
   player.dashDx = dx / len;
   player.dashDy = dy / len;
   player.dashT = 0.15;
-  player.dashCd = 1.7;
+  player.dashCd = 1.7 * (player.dashCdMult || 1);
   player.inv = Math.max(player.inv, 0.3);
   game.shake += 4;
   burst(player.x, player.y, 10, '#7df9ff', 160, 0.35, 3);
@@ -2455,7 +2520,7 @@ function useUltimate() {
   if (!player || !run || game.state !== 'playing') return;
   const ult = classUltimate(game.classId);
   if (player.ultCd > 0) { sfx.click(); return; }
-  player.ultCd = ult.cooldown;
+  player.ultCd = ult.cooldown * (player.ultCdMult || 1);
   const aim = player.aim;
 
   if (game.classId === 'mage') {

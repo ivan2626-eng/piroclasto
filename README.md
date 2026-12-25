@@ -42,3 +42,14 @@ Creado por **PARABELLUM TECHNOLOGY & INDUSTRIES**
 Survival twin-stick shooter for phones, tablets and PC. Play online or download
 the single HTML file and play offline. Created by **PARABELLUM TECHNOLOGY &
 INDUSTRIES**.
+
+## Donar
+
+Si este proyecto te resulta útil, puedes apoyar su desarrollo con una donación en Bitcoin.
+
+- Dirección: `bc1q5amteyf72lzvwtsreq4swje52musen6x83qmly`
+- URI: [bitcoin:bc1q5amteyf72lzvwtsreq4swje52musen6x83qmly](bitcoin:bc1q5amteyf72lzvwtsreq4swje52musen6x83qmly)
+
+<p align="center">
+  <img src="donate-qr.png" alt="QR de donación Bitcoin" width="220">
+</p>

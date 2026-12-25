@@ -1,4 +1,4 @@
-# PIROCLASTO — Cripta de Fuego · Edición móvil
+﻿# PIROCLASTO — Cripta de Fuego · Edición móvil
 
 PIROCLASTO es un **juego shooter twin-stick gratis** de supervivencia para teléfonos, tabletas y PC.
 
@@ -53,3 +53,4 @@ Si este proyecto te resulta útil, puedes apoyar su desarrollo con una donación
 <p align="center">
   <img src="donate-qr.png" alt="QR de donación Bitcoin" width="220">
 </p>
+
